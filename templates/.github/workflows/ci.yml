@@ -18,6 +18,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the migration check compares with main
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json   # the same SDK locally and in CI
@@ -31,3 +33,7 @@ jobs:
 
       - name: Run unit tests (builds <ApiProject>)
         run: dotnet test ./<UnitTestProject>/<UnitTestProject>.csproj --configuration Release
+
+      # Migrations come only from `dotnet ef migrations add` (see "Database Migrations" in AGENTS.md)
+      - name: Check migrations were made by the EF tool
+        run: scripts/migration-check.sh

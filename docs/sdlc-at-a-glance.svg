@@ -17,7 +17,7 @@
   <rect x="810" y="112" width="770" height="96" rx="14" fill="#fff1e5" stroke="#bc4c00" stroke-width="2"/>
   <text x="834" y="146" font-size="21" font-weight="700" fill="#bc4c00">From a label</text>
   <text x="834" y="176" font-size="16" fill="#1f2328">Add agent:plan to an issue. Agents run in GitHub Actions:</text>
-  <text x="834" y="198" font-size="16" fill="#1f2328">plan PR to review, build, PR into main, fix runs.</text>
+  <text x="834" y="198" font-size="16" fill="#1f2328">plan PR, build in a draft PR into main, fix runs.</text>
   <path d="M405,208 L405,236" fill="none" stroke="#0969da" stroke-width="2.5" />
   <path d="M1195,208 L1195,236" fill="none" stroke="#bc4c00" stroke-width="2.5" />
   <text x="800" y="232" text-anchor="middle" font-size="15" font-style="italic" fill="#57606a">same six stages, same rules, same checks</text>

@@ -7,7 +7,11 @@
       "Bash(git * --no-verify*)",
       "Bash(git commit -n *)",
       "Bash(git config core.hooksPath*)",
-      "Bash(git config --unset core.hooksPath*)"
+      "Bash(git config --unset core.hooksPath*)",
+      "Bash(dotnet ef *database*)",
+      "Bash(dotnet-ef *database*)",
+      "Bash(dotnet tool run dotnet-ef *database*)",
+      "Edit(/<ApiProject>/Migrations/**)"
     ],
     "ask": [
       "Edit(/.github/**)",
@@ -17,8 +21,7 @@
       "Edit(/.claude/agents/**)",
       "Edit(/.codex/**)",
       "Edit(/.agents/agents/**)",
-      "Edit(/scripts/**)",
-      "Edit(/<ApiProject>/Migrations/**)"
+      "Edit(/scripts/**)"
     ]
   },
   "hooks": {
@@ -52,6 +55,22 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/mutation-check-before-pr.sh",
             "timeout": 1800,
             "statusMessage": "Running the mutation check before opening the PR",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh pr ready*)",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/spec-check-before-pr.sh",
+            "timeout": 60,
+            "statusMessage": "Checking the spec and plan match the diff before marking the PR ready",
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh pr ready*)",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/mutation-check-before-pr.sh",
+            "timeout": 1800,
+            "statusMessage": "Running the mutation check before marking the PR ready",
             "onFailure": "block"
           }
         ]

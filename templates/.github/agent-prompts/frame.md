@@ -12,7 +12,8 @@ Rules for every agent run (see "Agent runs from issues" in AGENTS.md):
   something to do.
 - Never merge a PR, start or rerun workflows, push to `main`, force-push, delete branches, add labels, or
   edit protected paths (`.github/`, `.githooks/`, `.claude/settings.json`, `.claude/hooks/`,
-  `.claude/agents/`, `.codex/`, `.agents/agents/`, `scripts/`, `<ApiProject>/Migrations/`). A new NuGet
+  `.claude/agents/`, `.codex/`, `.agents/agents/`, `scripts/`, `<ApiProject>/Migrations/`; a migration
+  comes only from `dotnet ef migrations add`, see "Database Migrations" in `AGENTS.md`). A new NuGet
   package needs the owner's approval: propose it in the PR instead of adding it.
 - Never put personal data in commits, PRs or comments. If the issue or a comment contains a real
   person's personal data, stop and say so in a comment without repeating it.

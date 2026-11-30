@@ -6,7 +6,7 @@ schema: spec-driven
 context: |
   AGENTS.md (root and per-project) is the source of truth for conventions, build/test commands and git workflow; proposals, designs and tasks follow it.
   Every proposal states whether the change touches personal data, authentication/authorisation, payments or third-party AI providers, and if so what is stored, shown or sent where. Open questions on these go to the repo owner before design.
-  Agents never add EF Core migration files or run migrations; designs list the model/DbContext changes and flag that a migration is needed.
+  Model or DbContext changes come with one migration made by `dotnet ef migrations add` (never written or edited by hand, checked by scripts/migration-check.sh); agents never apply migrations. Designs list the model/DbContext changes, the migration, and whether it can lose data.
   <Anything else agents must know, e.g. which solution or project not to build.>
 
 rules:

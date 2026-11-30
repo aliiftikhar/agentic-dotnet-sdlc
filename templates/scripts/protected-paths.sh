@@ -2,7 +2,8 @@
 # Protected-paths check for this branch (compared with origin/main). See "Git Workflow" in AGENTS.md.
 # Agents change these paths only when the repo owner asked; the owner approves the PR with the
 # `protected-ok` label, which makes CI skip this check.
-# Keep this list in sync with the "ask" rules in .claude/settings.json.
+# Keep this list in sync with the "ask" rules in .claude/settings.json (<ApiProject>/Migrations/ is a "deny"
+# rule there instead: migrations come only from `dotnet ef migrations add`).
 # An added or changed NuGet package (a PackageReference line in a .csproj) also needs protected-ok.
 # --- Configure for your repository -------------------------------------------------
 protected=(

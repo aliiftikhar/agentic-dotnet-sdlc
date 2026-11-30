@@ -10,8 +10,9 @@ v2 makes the agent agree what it's building. v2.5 checks that it built that, wit
 | UI screenshots | After apply | Desktop and phone screenshots of the changed routes, signed in or as a guest, as evidence for the verifier and the PR | `scripts/ui-screenshots.sh` |
 | Spec check, extended | Claude hook before `gh pr create`, and CI | Adds: a passing `verification.md`; for `fix/` branches, the failing-test order; for UI changes, a mock-up committed before the code and screenshots newer than the last UI change | `scripts/spec-check.sh` |
 | Format check | Claude Stop hook and CI | `dotnet format whitespace` on changed projects, with the SDK pinned so local and CI agree | `.editorconfig`, `global.json`, `scripts/format-check.sh` |
-| Deny rules | Claude Code | Agents can't merge PRs, start workflows, skip git hooks or change `core.hooksPath` | `.claude/settings.json` (`permissions.deny`) |
-| Protected paths | Claude Code (ask first) and CI | Changes to CI, hooks, agent settings, scripts and migrations need the owner's `protected-ok` label | `.claude/settings.json` (`permissions.ask`), `scripts/protected-paths.sh`, `.github/workflows/protected-paths.yml` |
+| Deny rules | Claude Code | Agents can't merge PRs, start workflows, skip git hooks, change `core.hooksPath`, edit migration files or apply migrations | `.claude/settings.json` (`permissions.deny`) |
+| Migration check | Claude Stop hook and CI | A new EF migration must be exactly what `dotnet ef migrations add` generates (regenerated to compare); no edited old migrations, one migration per change, no model change without one; warns on data-losing operations | `scripts/migration-check.sh`, `.config/dotnet-tools.json` (`dotnet-ef`) |
+| Protected paths | Claude Code (ask first; migrations denied) and CI | Changes to CI, hooks, agent settings, scripts and migrations need the owner's `protected-ok` label | `.claude/settings.json` (`permissions.ask`), `scripts/protected-paths.sh`, `.github/workflows/protected-paths.yml` |
 
 ## Setup
 

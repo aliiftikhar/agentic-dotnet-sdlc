@@ -44,9 +44,9 @@ Closes #
 - [ ] None changed
 - [ ] Changed at the owner's request (owner adds the `protected-ok` label): 
 
-## Migration needed?
-- [ ] No
-- [ ] Yes: the model changed, and the owner needs to generate the migration
+## Migration
+- [ ] None: no model or `DbContext` change
+- [ ] Included, made with `dotnet ef migrations add` (`scripts/migration-check.sh` passes). What it does, and whether it can lose data: 
 
 ## Deploy
 <!-- What to deploy after merge, in order: the migration first if one is needed, then the API before the apps that call it. Deployable apps: <list your deployable apps, e.g. API, Web>. Write "Nothing to deploy" for docs, harness or CI-only changes. -->

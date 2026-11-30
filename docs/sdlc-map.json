@@ -1,7 +1,7 @@
 {
   "title": "Agentic SDLC map",
-  "subtitle": "How a change moves through the kit, as of v3. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.",
-  "next_release": "v3",
+  "subtitle": "How a change moves through the kit, as of v3.3. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.",
+  "next_release": "v3.3",
   "paths": {
     "title": "Two ways to run the same flow",
     "note": "Both ways go through the same six stages below: the same rules, checks and gates",
@@ -17,9 +17,9 @@
       {"name": "From a label", "sub": "agents run in GitHub Actions", "style": "agent", "steps": [
         {"text": "You add the agent:plan label to the issue"},
         {"text": "Agent opens a plan PR for you to review; you merge it to approve", "loop": "your comments start revision runs"},
-        {"text": "Build run on the issue's agent/ branch, updated from main"},
+        {"text": "Build run on the issue's agent/ branch, updated from main; it opens a draft PR into main first"},
         {"text": "The same checks, run by the agent in CI"},
-        {"text": "PR into main; the workflow asks Codex to review from your account", "loop": "review comments and Codex findings start fix runs"},
+        {"text": "The draft is marked ready; the workflow asks Codex to review from your account", "loop": "comments on a draft resume the build; on a ready PR, comments and Codex findings start fix runs"},
         {"text": "You merge"}
       ]}
     ]
@@ -47,11 +47,14 @@
     {
       "name": "3 · Build",
       "Who": ["Agent applies on a branch (/opsx:apply)", "@Build run in GitHub Actions (Claude Code, Sonnet, auto mode)"],
-      "Produces": ["Code and tests", "Ticked tasks.md", "Bug fix: failing test committed first, failing-test.md"],
+      "Produces": ["Code and tests", "Ticked tasks.md", "Bug fix: failing test committed first, failing-test.md",
+        "Model change: one migration from dotnet ef migrations add",
+        "@Draft PR into main, opened before any code; a push per step"],
       "Rules": ["AGENTS.md, project AGENTS.md", "Skills: create-usecase, model-change, handler-tests"],
       "Fed by": ["tasks.md and design.md", ".editorconfig"],
-      "Checks": ["Build and unit tests (Stop hook)", "Architecture tests", "C# format check (Stop hook)", "Bug fix: test fails first, for the bug's reason"],
-      "Gates": ["Git hooks: no commits to main", "Failing test locked once committed", "Deny: merge, deploy, --no-verify", "Ask: edits to protected paths", "@In CI, ask rules can't be approved, so protected-path edits are denied"]
+      "Checks": ["Build and unit tests (Stop hook)", "Architecture tests", "C# format check (Stop hook)",
+        "Migration check: regenerated with the EF tool (Stop hook)", "Bug fix: test fails first, for the bug's reason"],
+      "Gates": ["Git hooks: no commits to main", "Failing test locked once committed", "Deny: merge, deploy, --no-verify, applying or editing migrations", "Ask: edits to protected paths", "@In CI, ask rules can't be approved, so protected-path edits are denied"]
     },
     {
       "name": "4 · Check",
@@ -64,12 +67,15 @@
     },
     {
       "name": "5 · PR and review",
-      "Who": ["Agent opens the PR", "CI", "AI reviewer (Codex)", "@Fix runs from review comments and Codex findings"],
-      "Produces": ["PR from the template: spec, verdict, mutation result, migration?, Deploy order", "cost.md: tokens and estimated cost per step and model (scripts/cost-report.sh)", "@ci-usage.jsonl: each CI run records its own usage"],
+      "Who": ["Agent opens the PR", "CI", "AI reviewer (Codex)", "@Build run marks its draft PR ready",
+        "@Resume runs from comments on a draft: finish the build",
+        "@Fix runs from review comments and Codex findings"],
+      "Produces": ["PR from the template: spec, verdict, mutation result, migration, Deploy order", "cost.md: tokens and estimated cost per step and model (scripts/cost-report.sh)", "@ci-usage.jsonl: each CI run records its own usage"],
       "Rules": ["Project AGENTS.md: Code Review Rules", "AGENTS.md: Review guidelines", "@fix.md: Codex P0/P1 confirmed and fixed, P2 only real bugs, P3 not actioned"],
       "Fed by": ["The diff", "The archived change", "Local Claude Code and Codex session logs (usage only)", "@CI logs, so a comment that a check failed is enough"],
-      "Checks": ["Mutation testing (0 survivors)", "CI: build, tests, spec check", "CI: format, protected paths", "AI code review (Codex)", "@Workflow asks Codex to review from the owner's account"],
-      "Gates": ["Before gh pr create: spec check and mutation check must pass", "@Only write access starts fix runs; Codex rounds capped (AGENT_MAX_CODEX_ROUNDS)"]
+      "Checks": ["Mutation testing (0 survivors)", "CI: build, tests, spec check, migration check", "CI: format, protected paths", "AI code review (Codex)", "@Workflow asks Codex to review from the owner's account"],
+      "Gates": ["Before gh pr create or gh pr ready: spec check and mutation check must pass",
+        "@Build ends still a draft or with no PR: the workflow comments", "@Only write access starts fix runs; Codex rounds capped (AGENT_MAX_CODEX_ROUNDS)"]
     },
     {
       "name": "6 · Merge and release",
@@ -78,7 +84,7 @@
       "Rules": ["Labels only the owner adds: no-spec, protected-ok"],
       "Fed by": ["PR checks and review comments", "Verifier's manual checks"],
       "Checks": ["Owner reads checks, review comments and the PR", "Verifier's manual checks", "Harness change: owner runs the smoke evals"],
-      "Gates": ["Only the owner merges", "pre-push hook: no pushes to main", "Deny rules: agents can't merge or deploy", "New or changed NuGet packages need protected-ok"]
+      "Gates": ["Only the owner merges", "pre-push hook: no pushes to main", "Deny rules: agents can't merge, deploy or apply migrations", "New or changed NuGet packages need protected-ok"]
     }
   ],
   "loops": [

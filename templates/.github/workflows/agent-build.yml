@@ -5,8 +5,12 @@ name: Agent build
 #   build: an agent user merges a plan PR (agent/<issue>-<slug>-plan -> agent/<issue>-<slug>). The build
 #          branch is updated from main, then Claude applies, verifies, reviews, archives and opens the PR
 #          into main.
-#   fix:   a reviewer with write access comments on, or reviews, an open agent PR into main; or Codex
-#          reviews it with findings (at most AGENT_MAX_CODEX_ROUNDS Codex rounds per PR, default 3).
+#          The build opens the PR into main as a draft first and marks it ready at the end.
+#   resume: a reviewer with write access comments on, or reviews, an agent PR into main that is still a
+#          draft: the build didn't finish, so the run continues it from where it stopped.
+#   fix:   the same on a ready agent PR into main; or Codex reviews it with findings (at most
+#          AGENT_MAX_CODEX_ROUNDS Codex rounds per PR, default 3).
+#   Resume or fix is decided again when the run starts, from the PR's draft state then.
 # Who may start what is decided by scripts/agent_gate.py, always run from main.
 
 on:
@@ -77,7 +81,7 @@ jobs:
       id-token: write
       actions: read
     env:
-      KIND: ${{ needs.gate.outputs.kind }}
+      GATE_KIND: ${{ needs.gate.outputs.kind }}
       ISSUE: ${{ needs.gate.outputs.issue }}
       CHANGE: ${{ needs.gate.outputs.change }}
       BUILD_BRANCH: ${{ needs.gate.outputs.build_branch }}
@@ -93,6 +97,19 @@ jobs:
       - name: Record the branch tip
         id: start
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Decide the run from the PR's state now
+        # The gate decided when the comment arrived; the run may have waited behind another one since.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind="$GATE_KIND"
+          if [ "$kind" = resume ] || [ "$kind" = fix ]; then
+            draft=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft) || draft=""
+            if [ "$draft" = true ]; then kind=resume; elif [ "$draft" = false ]; then kind=fix; fi
+          fi
+          echo "Run kind: $kind (gate: $GATE_KIND)"
+          echo "KIND=$kind" >> "$GITHUB_ENV"
 
       - name: Update the build branch from main
         id: merge
@@ -135,8 +152,8 @@ jobs:
         id: prompt
         if: steps.merge.outputs.conflict != 'true'
         env:
-          STEP_FILE: ${{ needs.gate.outputs.kind }}
-          STEP: ${{ needs.gate.outputs.kind == 'build' && 'Build' || 'PR and review' }}
+          STEP_FILE: ${{ env.KIND }}
+          STEP: ${{ env.KIND == 'fix' && 'PR and review' || 'Build' }}
           PLAN_BRANCH: ${{ needs.gate.outputs.build_branch }}-plan
         run: |
           python3 - <<'EOF'
@@ -171,31 +188,66 @@ jobs:
             actions: read
           claude_args: --model claude-sonnet-5-5 --max-turns 200 --permission-mode auto
 
-      - name: Read the branch tip after the run
+      - name: Read the branch tip and the PR after the run
         id: end
         # The job's token, in a step of its own, so the owner's token never shares a step with it.
-        if: success() && needs.gate.outputs.codex == 'true'
+        if: success() && steps.merge.outputs.conflict != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/$BUILD_BRANCH" --jq .commit.sha)" >> "$GITHUB_OUTPUT" || true
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/branches/$BUILD_BRANCH" --jq .commit.sha) || sha=""
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BUILD_BRANCH" --base main --state open \
+            --json number,isDraft --jq '.[0] // empty | "\(.number) \(.isDraft)"') || pr=""
+          subject=""
+          [ -n "$sha" ] && subject=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.commit.message | split("\n")[0]') || true
+          {
+            echo "sha=$sha"
+            echo "pr=${pr%% *}"
+            echo "draft=${pr##* }"
+            echo "subject=$subject"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Say when the build didn't finish
+        # Comments from github-actions[bot] never start a run.
+        if: success() && steps.merge.outputs.conflict != 'true' && (env.KIND == 'build' || env.KIND == 'resume')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          END_SHA: ${{ steps.end.outputs.sha }}
+          END_PR: ${{ steps.end.outputs.pr }}
+          END_DRAFT: ${{ steps.end.outputs.draft }}
+          SUBJECT: ${{ steps.end.outputs.subject }}
+        run: |
+          # In code formatting, so an @name in the agent's commit subject mentions nobody.
+          last="the last commit is \`${END_SHA:0:7} ${SUBJECT//\`/}\`"
+          if [ -z "$END_PR" ]; then
+            gh issue comment "$PR" --repo "$GITHUB_REPOSITORY" --body \
+              "The agent's $KIND run ended without a PR from \`$BUILD_BRANCH\` into \`main\` ($RUN_URL); $last. Anything it did is on that branch. Rerun the job from that page, or open the PR as a draft and comment on it to resume the build."
+          elif [ "$END_DRAFT" = true ]; then
+            gh issue comment "$END_PR" --repo "$GITHUB_REPOSITORY" --body \
+              "The agent's $KIND run ended with this PR still a draft, so the build isn't finished ($RUN_URL); $last. Comment here to resume it from where it stopped, saying anything it should know; or mark the PR ready first and comment for a fix run instead."
+          fi
 
       - name: Ask Codex to review, as the owner
         # Codex acts only for accounts connected to it, so this uses the owner's fine-grained token
         # (CODEX_REVIEW_TOKEN: this repo, pull requests write). Only this step gets the token, and it
-        # only posts "@codex review". Build: on the PR into main. Codex fix run: only if it pushed.
-        if: success() && steps.merge.outputs.conflict != 'true' && (env.KIND == 'build' || needs.gate.outputs.codex == 'true')
+        # only posts "@codex review". Build or resume: on the PR into main, once it's ready. Codex fix run:
+        # only if it pushed.
+        if: success() && steps.merge.outputs.conflict != 'true' && (env.KIND == 'build' || env.KIND == 'resume' || needs.gate.outputs.codex == 'true')
         env:
           GH_TOKEN: ${{ secrets.CODEX_REVIEW_TOKEN }}
           START_SHA: ${{ steps.start.outputs.sha }}
           END_SHA: ${{ steps.end.outputs.sha }}
+          END_PR: ${{ steps.end.outputs.pr }}
+          END_DRAFT: ${{ steps.end.outputs.draft }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::notice::CODEX_REVIEW_TOKEN isn't set, so Codex wasn't asked to review."
             exit 0
           fi
           target=""
-          if [ "$KIND" = build ]; then
-            target=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BUILD_BRANCH" --base main --json number --jq '.[0].number // empty') || target=""
+          if [ "$KIND" = build ] || [ "$KIND" = resume ]; then
+            # Read in the step before; Codex reviews only a ready PR.
+            if [ -n "$END_PR" ] && [ "$END_DRAFT" = false ]; then target="$END_PR"; fi
           else
             # Read in the step before: CODEX_REVIEW_TOKEN only has pull requests access.
             if [ -n "$END_SHA" ] && [ "$END_SHA" != "$START_SHA" ]; then target="$PR"; fi
@@ -212,14 +264,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A build run comments on its PR into main if it opened one, else on the issue.
+          # A build run comments on its PR into main if it opened one, else on the issue; resume and fix runs
+          # on their PR.
           target="$PR"
-          if [ "$KIND" = build ]; then
+          if [ "${KIND:-$GATE_KIND}" = build ]; then
             target=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BUILD_BRANCH" --base main --json number --jq '.[0].number')
             target="${target:-$ISSUE}"
           fi
           gh issue comment "$target" --repo "$GITHUB_REPOSITORY" --body \
-            "The agent's $KIND run stopped before finishing ($RUN_URL). It may have hit a usage limit or a timeout. Anything it pushed is on \`$BUILD_BRANCH\`. Rerun the job from that page, or comment again."
+            "The agent's ${KIND:-$GATE_KIND} run stopped before finishing ($RUN_URL). It may have hit a usage limit or a timeout. Anything it pushed is on \`$BUILD_BRANCH\`. Rerun the job from that page, or comment again."
 
       - name: Cost fallback
         if: always() && steps.claude.outputs.execution_file != ''
