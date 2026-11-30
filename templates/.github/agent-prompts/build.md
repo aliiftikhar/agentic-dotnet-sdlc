@@ -6,6 +6,12 @@ conversation may hold answers to its open questions: read it with `gh pr view {{
 
 Follow the flow in AGENTS.md from apply onwards, exactly as in a local session:
 
+0. **First, before any code:** open the PR into `main` as a draft, so the owner sees every commit as you
+   go and can comment if the build stops. If `gh pr list --head {{BUILD_BRANCH}} --base main` already
+   shows one, use it. Otherwise:
+   `gh pr create --draft --base main --head {{BUILD_BRANCH}} --title "<issue title> (#{{ISSUE}})" --body-file <file>`,
+   with "Closes #{{ISSUE}}", "Plan: #{{PR}}", "Made with: Claude Code (CI agent run)" and one line: the build
+   is running and the PR stays a draft until it passes its checks. Push after each step below.
 1. Implement the change with the `openspec-apply-change` skill, task by task, with the tests AGENTS.md
    asks for. Build and run the tests (see "Build, Test, Verify").
 2. For UI changes: commit the code, then take screenshots with `scripts/ui-screenshots.sh` and commit
@@ -18,11 +24,13 @@ Follow the flow in AGENTS.md from apply onwards, exactly as in a local session:
 5. Archive the change with the `openspec-archive-change` skill.
 6. Record the cost (see the rules, step "Build"), then `scripts/cost-report.sh {{CHANGE}}` and commit
    `ci-usage.jsonl` and `cost.md`. Push `{{BUILD_BRANCH}}`.
-7. Open the PR into `main`: `gh pr create --base main --head {{BUILD_BRANCH}} --body-file <file>`, with
-   the PR template filled in, "Closes #{{ISSUE}}", "Plan: #{{PR}}", "Made with: Claude Code (CI agent run)",
-   and the cost table.
-   Don't comment `@codex review`: the workflow asks Codex from the owner's account after this run.
+7. Fill in the draft PR's description: `gh pr edit <number> --body-file <file>`, with the PR template
+   filled in, "Closes #{{ISSUE}}", "Plan: #{{PR}}", "Made with: Claude Code (CI agent run)", and the cost table.
+8. Mark it ready: `gh pr ready <number>`. The spec and mutation checks run first and block it if they
+   fail: fix what they report (for example, name every changed file in `tasks.md`), push, and try again.
+   Don't comment `@codex review`: the workflow asks Codex from the owner's account once the PR is ready.
 
 If you can't finish (failing tests you can't fix, a question the plan doesn't answer, a check that
-needs the owner), still push and open the PR, as a draft (`--draft`), with what's done, what's left
-and why under "Notes for the reviewer".
+needs the owner), push what you have, leave the PR as a draft, and say in its description, under
+"Notes for the reviewer", what's done, what's left and why. The owner's comment on the draft starts a
+run that continues from there.

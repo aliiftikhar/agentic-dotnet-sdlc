@@ -41,4 +41,4 @@ If one fails, fix the code. Don't add entries to the allow-lists without the rep
 - **Tests:** A changed <handler/use case> must come with matching changes to its tests.
 - **Data access:** Repository methods must stay literal database operations. Flag business decisions hidden inside them (existence checks that decide an outcome, silent no-ops, swallowed exceptions).
 - **Mutation check:** A PR that changes mutation-tested folders must include the `scripts/mutation-check.sh` result ("0 survived, 0 uncovered") in its description.
-- **Migrations:** Flag any added or changed migration file if migrations are owner-managed.
+- **Migrations:** Flag a migration that drops or renames a column or table, changes a column's type, or makes a column non-nullable without a default: it can lose data or break the deployed app. Flag a model or `DbContext` change with no migration. Don't flag the generated code itself; `scripts/migration-check.sh` checks it came from the tool.

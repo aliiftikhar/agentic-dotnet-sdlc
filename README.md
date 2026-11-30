@@ -32,7 +32,7 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | `templates/project-AGENTS.md` | Per-project conventions, architecture tests and **Code Review Rules** for the AI reviewer |
 | `templates/CLAUDE.md` | `@AGENTS.md`, so Claude Code reads the same instructions as Codex, plus Claude hook notes |
 | `templates/.github/ISSUE_TEMPLATE/change-request.md` | Issue template for requirements with acceptance criteria |
-| `templates/.github/pull_request_template.md` | PR template: what changed, which agent made it, verification, mutation check, migration needed? |
+| `templates/.github/pull_request_template.md` | PR template: what changed, which agent made it, verification, mutation check, migration |
 | `docs/codex-review.md` | Setting up automatic Codex review on GitHub, and what to do when it doesn't respond |
 
 ### v1: rules that are checked, not just written
@@ -102,11 +102,12 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 
 | Path | What it is |
 |------|------------|
-| `templates/.github/workflows/agent-plan.yml`, `templates/.github/workflows/agent-build.yml` | **Label an issue `agent:plan`** and Claude Code runs the flow in GitHub Actions: a plan PR you review and merge, then the build, the PR into `main`, and fix runs from review comments and Codex findings. Working on your machine is unchanged |
-| `templates/.github/agent-prompts/` | What each run is told: shared rules, plan, revise, build, fix (with triage rules for Codex findings) |
-| `templates/scripts/agent_gate.py`, `templates/scripts/tests/test_agent_gate.py` | Who can start what, by GitHub login: agent users label and approve, write access starts fixes, Codex only with findings and within a round cap |
+| `templates/.github/workflows/agent-plan.yml`, `templates/.github/workflows/agent-build.yml` | **Label an issue `agent:plan`** and Claude Code runs the flow in GitHub Actions: a plan PR you review and merge, then the build, which opens a draft PR into `main` first and marks it ready at the end; comments on a draft resume the build, comments on a ready PR and Codex findings start fix runs. Working on your machine is unchanged |
+| `templates/.github/agent-prompts/` | What each run is told: shared rules, plan, revise, build, resume (finish a build that stopped), fix (with triage rules for Codex findings) |
+| `templates/scripts/agent_gate.py`, `templates/scripts/tests/test_agent_gate.py` | Who can start what, by GitHub login: agent users label and approve, write access starts resume runs on a draft and fixes on a ready PR, Codex only with findings, on a ready PR and within a round cap |
 | `templates/scripts/cost_report.py` | CI runs record their own usage (`ci-usage.jsonl`), shown as "Claude Code (CI)" rows |
 | `templates/scripts/protected-paths.sh` | New or changed NuGet packages need the owner's `protected-ok` |
+| `templates/scripts/migration-check.sh` | Agents create EF migrations only with `dotnet ef migrations add`: the check regenerates the new migration and fails on any difference, an edited old migration, a second migration or a model change with no migration; warns on data-losing operations. Runs in CI and the Stop hook |
 | `templates/docs/threat-model.md`, `templates/.agents/skills/policy-review/` | A threat model for agents in your repo; the policy review checks harness changes against it |
 | `docs/agent-runs.md` | How a change goes through, setup (secrets, Claude app, label, Codex token), why it's shaped this way, measured costs and lessons learned |
 

@@ -145,6 +145,11 @@ class Comments(unittest.TestCase):
         out = gate("issue_comment", self.event(number=6), self.api()).decide("build")
         self.assertEqual((out["run"], out["kind"]), ("true", "fix"))
 
+    def test_comment_on_draft_resumes(self):
+        api = FakeApi(prs={6: pr("agent/87-add-x", "main", number=6, draft=True)})
+        out = gate("issue_comment", self.event(number=6), api).decide("build")
+        self.assertEqual((out["run"], out["kind"], out["pr"]), ("true", "resume", "6"))
+
     def test_refused(self):
         for login in ("reader", "claude[bot]", g.CODEX, "stranger"):
             self.assertEqual(gate("issue_comment", self.event(login), self.api()).decide("plan")["run"], "false", login)
@@ -165,6 +170,19 @@ class Reviews(unittest.TestCase):
         api = FakeApi(inline={1: [{"id": 1}]})
         out = gate("pull_request_review", self.event(g.CODEX), api).decide("build")
         self.assertEqual((out["run"], out["kind"], out["codex"]), ("true", "fix", "true"))
+
+    def test_codex_on_draft(self):
+        api = FakeApi(inline={1: [{"id": 1}]})
+        e = self.event(g.CODEX)
+        e["pull_request"]["draft"] = True
+        out = gate("pull_request_review", e, api).decide("build")
+        self.assertEqual(out["run"], "false")
+
+    def test_reviewer_on_draft_resumes(self):
+        e = self.event("owner", body="Carry on")
+        e["pull_request"]["draft"] = True
+        out = gate("pull_request_review", e).decide("build")
+        self.assertEqual((out["run"], out["kind"]), ("true", "resume"))
 
     def test_codex_without_findings(self):
         self.assertEqual(gate("pull_request_review", self.event(g.CODEX), FakeApi()).decide("build")["run"], "false")

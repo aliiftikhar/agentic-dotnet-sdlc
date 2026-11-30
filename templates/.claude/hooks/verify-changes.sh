@@ -1,6 +1,7 @@
 #!/bin/bash
 # Claude Code Stop hook: before Claude finishes a turn, build the projects it changed,
-# run the unit tests and check C# formatting (scripts/format-check.sh). On failure it blocks once (exit 2) and hands the errors back
+# run the unit tests, check C# formatting (scripts/format-check.sh) and, when the model or migrations
+# changed, check migrations came from the EF tool (scripts/migration-check.sh). On failure it blocks once (exit 2) and hands the errors back
 # to Claude to fix; it never blocks twice in a row, so it can't loop.
 
 # --- Configure for your repository -------------------------------------------------
@@ -12,6 +13,8 @@ BUILD_RULES=(
 # Changed paths matching this run the unit tests (building the test project builds the code it tests)
 TEST_RULE='^(<ApiProject>|<UnitTestProject>)/'
 UNIT_TEST_PROJECT='<UnitTestProject>'
+# Changed paths matching this run scripts/migration-check.sh (the model, the DbContext, the migrations)
+MIGRATION_RULE='^<ApiProject>/(Models/|Migrations/|.*DbContext\.cs$)'
 # -----------------------------------------------------------------------------------
 
 input=$(cat)
@@ -73,6 +76,12 @@ $output
 
 "
 
+if grep -qE "$MIGRATION_RULE" <<<"$changed"; then
+  output=$("$repo/scripts/migration-check.sh" 2>&1) || failures+="$output
+
+"
+fi
+
 if [ -z "$failures" ]; then
   echo "$state" > "$stamp"
   exit 0
@@ -80,9 +89,9 @@ fi
 
 if grep -qE '"stop_hook_active" *: *true' <<<"$input"; then
   # Already blocked once this turn: tell the user instead of blocking again
-  printf '{"systemMessage": "Verify hook: build, unit tests or format check still failing after one fix attempt."}\n'
+  printf '{"systemMessage": "Verify hook: build, unit tests, format or migration check still failing after one fix attempt."}\n'
   exit 0
 fi
 
-printf 'The build, unit tests or format check fail for the changes you made. Fix these before finishing:\n\n%s' "$failures" >&2
+printf 'The build, unit tests, format or migration check fail for the changes you made. Fix these before finishing:\n\n%s' "$failures" >&2
 exit 2

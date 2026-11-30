@@ -6,12 +6,13 @@ AGENTS.md). Reads the event from GITHUB_EVENT_PATH, asks the GitHub API through 
 needs more, and writes key=value lines to GITHUB_OUTPUT:
 
   run          true or false
-  kind         start | revise | build | fix
+  kind         start | revise | build | resume | fix (resume: the PR into main is a draft, so the build
+               isn't finished; the workflow checks the draft state again when the run starts)
   issue        the issue number
   change       the OpenSpec change name
   build_branch agent/<issue>-<change>
   plan_branch  agent/<issue>-<change>-plan
-  pr           the PR the run works on (revise, fix), or the merged plan PR (build)
+  pr           the PR the run works on (revise, resume, fix), or the merged plan PR (build)
   trigger      what started it, e.g. "review 123 by alice"
   codex        true when a Codex review started it
   notice       a comment to post when the event is refused for a reason the user should see
@@ -103,7 +104,7 @@ class Gate:
         if workflow == "build" and base["ref"] == "main":
             parsed = parse_branch(head["ref"], plan=False)
             if parsed:
-                return ("fix", *parsed)
+                return ("resume" if pr.get("draft") else "fix", *parsed)
         return None
 
     def result(self, kind, issue, change, pr, trigger, codex=False):
@@ -192,7 +193,7 @@ class Gate:
         inline = self.api(f"repos/{self.repo}/pulls/{number}/reviews/{r['id']}/comments") or []
         if login == CODEX:
             if kind != "fix":
-                return self.no("Codex reviews start fix runs only")
+                return self.no("Codex reviews start fix runs only, not on a draft PR")
             if not inline:
                 return self.no("Codex review has no findings")
             comments = self.api(f"repos/{self.repo}/issues/{number}/comments?per_page=100") or []
