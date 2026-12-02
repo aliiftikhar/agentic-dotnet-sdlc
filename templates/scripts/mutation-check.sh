@@ -1,8 +1,15 @@
 #!/bin/bash
 # Mutation check for code changed on this branch (compared with origin/main or main).
-# Runs Stryker.NET only on changed files in the configured folders and passes when every
-# mutant in that changed code is killed: 0 survived and 0 uncovered.
+# Runs Stryker.NET only on changed files in the configured folders. Repository classes (*Repository.cs) are
+# skipped wherever they live: integration tests cover them, and Stryker runs the unit tests.
+# Passes when every mutant in that changed code is killed: 0 survived and 0 uncovered. Not counted: mutants
+# of a property's default value (`{ get; set; } = string.Empty;`, `= [];`, `= new();`), which no test can usefully
+# catch, and log calls (ignore-methods in stryker-config.json).
 # Required before opening a PR that touches those folders (see AGENTS.md).
+
+# Usage: scripts/mutation-check.sh [file ...]
+#   With files (paths from the repo root), checks only those of the changed files: quicker while fixing
+#   survivors. The full check (no arguments) is what the PR needs, and the hook runs it.
 
 # --- Configure for your repository -------------------------------------------------
 SOURCE_PROJECT='<ApiProject>'           # folder of the project Stryker mutates
@@ -23,7 +30,7 @@ fi
 
 source_regex=$(sed 's/\./\\./g' <<<"$SOURCE_PROJECT")
 changed=$( { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } \
-  | grep -E "^${source_regex}/(${MUTATED_FOLDERS})/.*\.cs$" | sort -u )
+  | grep -E "^${source_regex}/(${MUTATED_FOLDERS})/.*\.cs$" | grep -vE 'Repository\.cs$' | sort -u )
 # Whitespace-only changes (e.g. from scripts/format-check.sh --fix) change no behaviour, so they're skipped.
 changed=$(while read -r file; do
   [ -z "$file" ] && continue
@@ -31,8 +38,20 @@ changed=$(while read -r file; do
     && git diff --quiet -w --ignore-blank-lines "$base" -- "$file"; then continue; fi
   echo "$file"
 done <<<"$changed")
+if [ $# -gt 0 ] && [ -n "$changed" ]; then
+  wanted=$(printf '%s\n' "$@" | sed 's#^\./##')
+  others=$(grep -vxF -f <(printf '%s\n' "$changed") <<<"$wanted")
+  [ -n "$others" ] && printf 'Mutation check: not changed code in scope, skipped:\n%s\n' "$(sed 's/^/  /' <<<"$others")"
+  changed=$(grep -xF -f <(printf '%s\n' "$wanted") <<<"$changed")
+  if [ -z "$changed" ]; then
+    echo "Mutation check: none of the files given are changed code in scope; nothing was checked." >&2
+    exit 1
+  fi
+  echo "Mutation check: only the files given; run it with no arguments before the PR."
+  partial=1
+fi
 if [ -z "$changed" ]; then
-  echo "Mutation check: no changes in $SOURCE_PROJECT ($MUTATED_FOLDERS) apart from whitespace; nothing to check."
+  echo "Mutation check: no changes in $SOURCE_PROJECT ($MUTATED_FOLDERS) apart from whitespace and repositories; nothing to check."
   exit 0
 fi
 
@@ -53,8 +72,10 @@ if [ $status -ne 0 ] || [ -z "$report" ]; then
   exit 1
 fi
 
-python3 -I - "$report" "$SOURCE_PROJECT" <<'EOF'
-import json, sys
+python3 -I - "$report" "$SOURCE_PROJECT" "${partial:-0}" <<'EOF'
+import json, re, sys
+# A property's default value: mutating it changes what a new object starts with, which no test can usefully pin.
+default_value = re.compile(r"\{\s*get;\s*(set|init);\s*\}\s*=\s*(string\.Empty|\"\"|\[\]|new\(\)|null!?)\s*;")
 report = json.load(open(sys.argv[1]))
 project = sys.argv[2]
 tested = 0
@@ -62,11 +83,13 @@ problems = []
 for path, data in report["files"].items():
     lines = data["source"].splitlines()
     for m in data["mutants"]:
+        line = m["location"]["start"]["line"]
+        original = lines[line - 1].strip() if line <= len(lines) else ""
+        if default_value.search(original):
+            continue
         if m["status"] in ("Killed", "Timeout", "Survived", "NoCoverage"):
             tested += 1
         if m["status"] in ("Survived", "NoCoverage"):
-            line = m["location"]["start"]["line"]
-            original = lines[line - 1].strip() if line <= len(lines) else ""
             problems.append(f'  {path.split(project + "/")[-1]}:{line} [{m["status"]}] {m["mutatorName"]}: '
                             f'"{original}"  ->  {m.get("replacement", "").strip()}')
 if problems:
@@ -74,5 +97,9 @@ if problems:
     print("Add or strengthen tests (existing ones too) so each change below makes a test fail:")
     print("\n".join(problems))
     sys.exit(1)
-print(f"Mutation check passed: {tested} mutants in changed code, 0 survived, 0 uncovered.")
+if sys.argv[3] == "1":
+    print(f"Partial mutation check passed for the files given: {tested} mutants, 0 survived, 0 uncovered. "
+          "Not a PR result: run scripts/mutation-check.sh with no arguments.")
+else:
+    print(f"Mutation check passed: {tested} mutants in changed code, 0 survived, 0 uncovered.")
 EOF

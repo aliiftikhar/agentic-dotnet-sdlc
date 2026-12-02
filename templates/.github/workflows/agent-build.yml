@@ -173,6 +173,12 @@ jobs:
         uses: anthropics/claude-code-action@v1
         env:
           CLAUDE_BRANCH: ${{ env.BUILD_BRANCH }}
+          # Ending the turn ends a headless run, so nothing may wait in the background: a command that
+          # passed the Bash tool's 10-minute limit was moved there and the agent stopped to wait.
+          # Commands stay in the foreground for up to 50 minutes, inside the job's 90-minute timeout.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+          BASH_DEFAULT_TIMEOUT_MS: "3000000"
+          BASH_MAX_TIMEOUT_MS: "3000000"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: ${{ steps.prompt.outputs.text }}
@@ -187,6 +193,84 @@ jobs:
           additional_permissions: |
             actions: read
           claude_args: --model claude-sonnet-5-5 --max-turns 200 --permission-mode auto
+
+      - name: Copy the agent's transcript without the run's secrets
+        id: transcript
+        # The action hides the agent's output; its execution file is the only record of what the agent
+        # did and why it stopped. The copy replaces the Claude token and job token with ***; the action's
+        # app token is revoked when it ends, and CODEX_REVIEW_TOKEN never reaches the Claude step.
+        if: always() && steps.claude.outputs.execution_file != ''
+        env:
+          EXEC: ${{ steps.claude.outputs.execution_file }}
+          SECRET_1: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SECRET_2: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/agent-transcript.json"
+          python3 - "$EXEC" "$out" <<'EOF' || exit 0
+          import os, re, sys
+          with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
+              text = f.read()
+          for key in ("SECRET_1", "SECRET_2"):
+              value = os.environ.get(key, "")
+              if len(value) >= 8:
+                  text = text.replace(value, "***")
+          # Key-shaped strings the agent may have read in committed config files (threat model T6).
+          text = re.sub(r"\b(?:sk|pk|rk|whsec)_(?:live|test)_[A-Za-z0-9]{8,}|\bsk-[A-Za-z0-9_-]{20,}"
+                        r"|\b(?:re|ghp|ghs|gho|github_pat)_[A-Za-z0-9_]{20,}|\bAIza[A-Za-z0-9_-]{30,}|\bEAA[A-Za-z0-9]{40,}",
+                        "***", text)
+          text = re.sub(r"((?:Password|Pwd|AccountKey|SharedAccessKey)\s*=\s*)[^;\"\\]+", r"\1***", text, flags=re.I)
+          with open(sys.argv[2], "w", encoding="utf-8") as f:
+              f.write(text)
+          EOF
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the transcript for 7 days
+        if: always() && steps.transcript.outputs.file != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-transcript-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.transcript.outputs.file }}
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Push commits the agent couldn't push
+        id: save
+        # The action's app token lasts about an hour, so a long run can commit work it can't push.
+        # This pushes the agent's local build branch with the job token, which lasts as long as the job:
+        # fast-forward only, never forced, from a fresh repository so nothing in the agent's git config
+        # or hooks runs with the token. Uncommitted changes are left. A push with the job token starts no CI.
+        if: always() && steps.claude.outcome != 'skipped' && steps.merge.outputs.conflict != 'true'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          tmp="$RUNNER_TEMP/save-branch"
+          rm -rf "$tmp" && git init -q --bare "$tmp" || exit 0
+          b64=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$b64"
+          # The header goes in through the environment, not the command line, so it isn't in the process list.
+          export GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $b64"
+          remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          g() { git -C "$tmp" -c core.hooksPath=/dev/null "$@"; }
+          ga() { GIT_CONFIG_COUNT=1 g "$@"; }
+          # The workspace is read first, without the token.
+          if ! g fetch -q --no-tags "$GITHUB_WORKSPACE" "+refs/heads/$BUILD_BRANCH:refs/local"; then
+            echo "No local $BUILD_BRANCH to save."; exit 0
+          fi
+          if ! ga fetch -q --no-tags "$remote" "+refs/heads/$BUILD_BRANCH:refs/remote"; then
+            echo "::warning::Couldn't read $BUILD_BRANCH on GitHub, so local commits weren't saved."; exit 0
+          fi
+          count=$(g rev-list --count refs/remote..refs/local) || exit 0
+          if [ "$count" -eq 0 ]; then echo "Nothing unpushed."; exit 0; fi
+          if ! g merge-base --is-ancestor refs/remote refs/local; then
+            echo "::warning::The agent's $BUILD_BRANCH and GitHub's have diverged; its $count local commit(s) weren't pushed."
+            exit 0
+          fi
+          if ga push -q "$remote" "refs/local:refs/heads/$BUILD_BRANCH"; then
+            echo "Pushed $count commit(s) the agent hadn't pushed."
+            echo "saved=$count" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Couldn't push the agent's $count local commit(s) to $BUILD_BRANCH."
+          fi
 
       - name: Read the branch tip and the PR after the run
         id: end
@@ -216,15 +300,31 @@ jobs:
           END_PR: ${{ steps.end.outputs.pr }}
           END_DRAFT: ${{ steps.end.outputs.draft }}
           SUBJECT: ${{ steps.end.outputs.subject }}
+          SAVED: ${{ steps.save.outputs.saved }}
+          TRANSCRIPT: ${{ steps.transcript.outputs.file }}
+          ARTIFACT: agent-transcript-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           # In code formatting, so an @name in the agent's commit subject mentions nobody.
           last="the last commit is \`${END_SHA:0:7} ${SUBJECT//\`/}\`"
+          [ -n "$SAVED" ] && last+=". The workflow pushed $SAVED commit(s) the agent couldn't push; CI doesn't run on that push, so the next push or run starts it"
+          # The agent's last message says why it stopped: the run's result text, else its last text reply.
+          # Fenced and without backticks, so an @name in it mentions nobody.
+          note=""
+          if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
+            said=$(jq -r '([.[] | select(.type == "result") | .result | strings | select(length > 0)] | last)
+              // ([.[] | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text
+                   | select(length > 0)] | last) // empty' "$TRANSCRIPT" 2>/dev/null) || said=""
+            said=${said//\`/}
+            [ ${#said} -gt 1500 ] && said="${said:0:1500}…"
+            [ -n "$said" ] && note+=$'\n\nThe agent\'s last message:\n\n```text\n'"$said"$'\n```'
+            note+=$'\n\n'"Its full transcript is the \`$ARTIFACT\` artifact on the run page, kept for 7 days."
+          fi
           if [ -z "$END_PR" ]; then
             gh issue comment "$PR" --repo "$GITHUB_REPOSITORY" --body \
-              "The agent's $KIND run ended without a PR from \`$BUILD_BRANCH\` into \`main\` ($RUN_URL); $last. Anything it did is on that branch. Rerun the job from that page, or open the PR as a draft and comment on it to resume the build."
+              "The agent's $KIND run ended without a PR from \`$BUILD_BRANCH\` into \`main\` ($RUN_URL); $last. Anything it did is on that branch. Rerun the job from that page, or open the PR as a draft and comment on it to resume the build.$note"
           elif [ "$END_DRAFT" = true ]; then
             gh issue comment "$END_PR" --repo "$GITHUB_REPOSITORY" --body \
-              "The agent's $KIND run ended with this PR still a draft, so the build isn't finished ($RUN_URL); $last. Comment here to resume it from where it stopped, saying anything it should know; or mark the PR ready first and comment for a fix run instead."
+              "The agent's $KIND run ended with this PR still a draft, so the build isn't finished ($RUN_URL); $last. Comment here to resume it from where it stopped, saying anything it should know; or mark the PR ready first and comment for a fix run instead.$note"
           fi
 
       - name: Ask Codex to review, as the owner
@@ -263,6 +363,7 @@ jobs:
         if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
+          SAVED: ${{ steps.save.outputs.saved }}
         run: |
           # A build run comments on its PR into main if it opened one, else on the issue; resume and fix runs
           # on their PR.
@@ -272,7 +373,7 @@ jobs:
             target="${target:-$ISSUE}"
           fi
           gh issue comment "$target" --repo "$GITHUB_REPOSITORY" --body \
-            "The agent's ${KIND:-$GATE_KIND} run stopped before finishing ($RUN_URL). It may have hit a usage limit or a timeout. Anything it pushed is on \`$BUILD_BRANCH\`. Rerun the job from that page, or comment again."
+            "The agent's ${KIND:-$GATE_KIND} run stopped before finishing ($RUN_URL). It may have hit a usage limit or a timeout. Anything it pushed is on \`$BUILD_BRANCH\`${SAVED:+, including $SAVED commit(s) the workflow pushed for it}. Rerun the job from that page, or comment again."
 
       - name: Cost fallback
         if: always() && steps.claude.outputs.execution_file != ''
