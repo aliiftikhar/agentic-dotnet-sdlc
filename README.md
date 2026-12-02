@@ -43,7 +43,7 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | `templates/.github/workflows/ci.yml` | Build every deployable project and run the unit tests on every PR |
 | `templates/.claude/` | Claude Code hooks: build and test before finishing; mutation check before `gh pr create` |
 | `templates/tests/ArchitectureTests.cs` | Use cases don't import each other, every handler has tests, every endpoint requires auth |
-| `templates/scripts/mutation-check.sh`, `templates/tests/stryker-config.json`, `templates/.config/dotnet-tools.json` | Stryker.NET on changed code only; 0 surviving mutants required before a PR |
+| `templates/scripts/mutation-check.sh`, `templates/tests/stryker-config.json`, `templates/.config/dotnet-tools.json` | Stryker.NET on changed code only; 0 surviving mutants required before a PR. `mutation-check.sh <file>...` checks single files while fixing; repository classes, property default values and log calls aren't counted |
 | `docs/enforced-checks.md` | How the layers fit together, setup steps, and lessons learned |
 
 ### v2: spec-driven changes and skills

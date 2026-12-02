@@ -13,7 +13,9 @@ Follow the flow in AGENTS.md from apply onwards, exactly as in a local session:
    with "Closes #{{ISSUE}}", "Plan: #{{PR}}", "Made with: Claude Code (CI agent run)" and one line: the build
    is running and the PR stays a draft until it passes its checks. Push after each step below.
 1. Implement the change with the `openspec-apply-change` skill, task by task, with the tests AGENTS.md
-   asks for. Build and run the tests (see "Build, Test, Verify").
+   asks for. Build and run the tests (see "Build, Test, Verify"). After each task that changes code the
+   mutation check covers, run `scripts/mutation-check.sh <that task's files>` and fix its survivors before
+   the next task; commit and push each task as you finish it.
 2. For UI changes: commit the code, then take screenshots with `scripts/ui-screenshots.sh` and commit
    them, as AGENTS.md "UI changes" says. CI has no saved session, so signed-in pages show the guest view:
    take guest screenshots where they show the change, else write `screenshots.md` with a reason. The verifier

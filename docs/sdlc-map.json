@@ -1,7 +1,7 @@
 {
   "title": "Agentic SDLC map",
-  "subtitle": "How a change moves through the kit, as of v3.3. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.",
-  "next_release": "v3.3",
+  "subtitle": "How a change moves through the kit, as of v3.4. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.",
+  "next_release": "v3.4",
   "paths": {
     "title": "Two ways to run the same flow",
     "note": "Both ways go through the same six stages below: the same rules, checks and gates",
@@ -53,7 +53,7 @@
       "Rules": ["AGENTS.md, project AGENTS.md", "Skills: create-usecase, model-change, handler-tests"],
       "Fed by": ["tasks.md and design.md", ".editorconfig"],
       "Checks": ["Build and unit tests (Stop hook)", "Architecture tests", "C# format check (Stop hook)",
-        "Migration check: regenerated with the EF tool (Stop hook)", "Bug fix: test fails first, for the bug's reason"],
+        "Migration check: regenerated with the EF tool (Stop hook)", "Bug fix: test fails first, for the bug's reason", "Mutation check on each task's files as it's finished"],
       "Gates": ["Git hooks: no commits to main", "Failing test locked once committed", "Deny: merge, deploy, --no-verify, applying or editing migrations", "Ask: edits to protected paths", "@In CI, ask rules can't be approved, so protected-path edits are denied"]
     },
     {
@@ -75,7 +75,7 @@
       "Fed by": ["The diff", "The archived change", "Local Claude Code and Codex session logs (usage only)", "@CI logs, so a comment that a check failed is enough"],
       "Checks": ["Mutation testing (0 survivors)", "CI: build, tests, spec check, migration check", "CI: format, protected paths", "AI code review (Codex)", "@Workflow asks Codex to review from the owner's account"],
       "Gates": ["Before gh pr create or gh pr ready: spec check and mutation check must pass",
-        "@Build ends still a draft or with no PR: the workflow comments", "@Only write access starts fix runs; Codex rounds capped (AGENT_MAX_CODEX_ROUNDS)"]
+        "@Build ends still a draft or with no PR: the workflow comments with the agent's last message", "@After every run: the workflow pushes commits the agent couldn't push (token lasts an hour)", "@Only write access starts fix runs; Codex rounds capped (AGENT_MAX_CODEX_ROUNDS)"]
     },
     {
       "name": "6 · Merge and release",

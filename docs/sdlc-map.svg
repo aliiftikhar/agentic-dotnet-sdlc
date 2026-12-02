@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1762" height="1826" viewBox="0 0 1762 1826" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1762" height="1931" viewBox="0 0 1762 1931" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <rect width="100%" height="100%" fill="#ffffff"/>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker><marker id="arrow-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8250df"/></marker><marker id="arrow-skip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6e7781"/></marker><marker id="arrow-eval" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker><marker id="arrow-local" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker><marker id="arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker></defs>
 <text x="24" y="46" font-size="22" font-weight="600" fill="#1f2328">Agentic SDLC map</text>
-<text x="24" y="72" font-size="13" fill="#59636e">How a change moves through the kit, as of v3.3. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.</text>
+<text x="24" y="72" font-size="13" fill="#59636e">How a change moves through the kit, as of v3.4. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.</text>
 <text x="24" y="112" font-size="16" font-weight="600" fill="#1f2328">Two ways to run the same flow</text>
 <text x="24" y="147" font-size="13.5" font-weight="700" fill="#0969da">On your</text>
 <text x="24" y="164" font-size="13.5" font-weight="700" fill="#0969da">machine</text>
@@ -271,10 +271,10 @@
 <circle cx="1501" cy="1101" r="2.2" fill="#59636e"/>
 <text x="1510" y="1105" font-size="12.5" fill="#1f2328">Verifier&#x27;s manual checks</text>
 <text x="24" y="1234" font-size="13" font-weight="600" fill="#59636e">Checks</text>
-<rect x="128" y="1211" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="128" y="1211" width="250" height="202" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="141" cy="1230" r="2.2" fill="#59636e"/>
 <text x="150" y="1234" font-size="12.5" fill="#1f2328">Owner reads the request</text>
-<rect x="400" y="1211" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="400" y="1211" width="250" height="202" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="413" cy="1230" r="2.2" fill="#59636e"/>
 <text x="422" y="1234" font-size="12.5" fill="#1f2328">openspec validate --strict</text>
 <circle cx="413" cy="1252" r="2.2" fill="#59636e"/>
@@ -283,7 +283,7 @@
 <circle cx="413" cy="1291" r="2.2" fill="#59636e"/>
 <text x="422" y="1295" font-size="12.5" fill="#1f2328">UI mock-up rendered with the app&#x27;s</text>
 <text x="422" y="1312" font-size="12.5" fill="#1f2328">own CSS, no app running</text>
-<rect x="672" y="1211" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="672" y="1211" width="250" height="202" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="685" cy="1230" r="2.2" fill="#59636e"/>
 <text x="694" y="1234" font-size="12.5" fill="#1f2328">Build and unit tests (Stop hook)</text>
 <circle cx="685" cy="1252" r="2.2" fill="#59636e"/>
@@ -296,7 +296,10 @@
 <circle cx="685" cy="1335" r="2.2" fill="#59636e"/>
 <text x="694" y="1339" font-size="12.5" fill="#1f2328">Bug fix: test fails first, for the bug&#x27;s</text>
 <text x="694" y="1356" font-size="12.5" fill="#1f2328">reason</text>
-<rect x="944" y="1211" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="685" cy="1374" r="2.2" fill="#59636e"/>
+<text x="694" y="1378" font-size="12.5" fill="#1f2328">Mutation check on each task&#x27;s files</text>
+<text x="694" y="1395" font-size="12.5" fill="#1f2328">as it&#x27;s finished</text>
+<rect x="944" y="1211" width="250" height="202" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="957" cy="1230" r="2.2" fill="#59636e"/>
 <text x="966" y="1234" font-size="12.5" fill="#1f2328">Verifier: every scenario has a test or</text>
 <text x="966" y="1251" font-size="12.5" fill="#1f2328">code, every task is done, design</text>
@@ -308,7 +311,7 @@
 <text x="966" y="1329" font-size="12.5" fill="#1f2328">UI screenshots of changed pages,</text>
 <text x="966" y="1346" font-size="12.5" fill="#1f2328">desktop and phone; verifier uses them</text>
 <text x="966" y="1363" font-size="12.5" fill="#1f2328">as evidence</text>
-<rect x="1216" y="1211" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="1216" y="1211" width="250" height="202" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="1229" cy="1230" r="2.2" fill="#59636e"/>
 <text x="1238" y="1234" font-size="12.5" fill="#1f2328">Mutation testing (0 survivors)</text>
 <circle cx="1229" cy="1252" r="2.2" fill="#59636e"/>
@@ -322,7 +325,7 @@
 <circle cx="1229" cy="1335" r="2.2" fill="#bc4c00"/>
 <text x="1238" y="1339" font-size="12.5" fill="#bc4c00">Workflow asks Codex to review from</text>
 <text x="1238" y="1356" font-size="12.5" fill="#bc4c00">the owner&#x27;s account</text>
-<rect x="1488" y="1211" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<rect x="1488" y="1211" width="250" height="202" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="1501" cy="1230" r="2.2" fill="#59636e"/>
 <text x="1510" y="1234" font-size="12.5" fill="#1f2328">Owner reads checks, review</text>
 <text x="1510" y="1251" font-size="12.5" fill="#1f2328">comments and the PR</text>
@@ -331,93 +334,99 @@
 <circle cx="1501" cy="1291" r="2.2" fill="#59636e"/>
 <text x="1510" y="1295" font-size="12.5" fill="#1f2328">Harness change: owner runs the</text>
 <text x="1510" y="1312" font-size="12.5" fill="#1f2328">smoke evals</text>
-<text x="24" y="1414" font-size="13" font-weight="600" fill="#59636e">Gates</text>
-<rect x="128" y="1391" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
-<circle cx="141" cy="1410" r="2.2" fill="#59636e"/>
-<text x="150" y="1414" font-size="12.5" fill="#1f2328">Owner decides what gets built</text>
-<rect x="133" y="1423" width="240" height="34" rx="3" fill="#fff1e5"/>
-<circle cx="141" cy="1432" r="2.2" fill="#bc4c00"/>
-<text x="150" y="1436" font-size="12.5" fill="#bc4c00">Only AGENT_USERS can label, on</text>
-<text x="150" y="1453" font-size="12.5" fill="#bc4c00">issues they opened (agent_gate.py)</text>
-<rect x="400" y="1391" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
-<circle cx="413" cy="1410" r="2.2" fill="#59636e"/>
-<text x="422" y="1414" font-size="12.5" fill="#1f2328">Agent stops after propose</text>
-<circle cx="413" cy="1432" r="2.2" fill="#59636e"/>
-<text x="422" y="1436" font-size="12.5" fill="#1f2328">Owner approves the plan and the</text>
-<text x="422" y="1453" font-size="12.5" fill="#1f2328">mock-up</text>
-<circle cx="413" cy="1471" r="2.2" fill="#59636e"/>
-<text x="422" y="1475" font-size="12.5" fill="#1f2328">spec-check.sh: mock-up committed</text>
-<text x="422" y="1492" font-size="12.5" fill="#1f2328">before UI code</text>
-<rect x="405" y="1501" width="240" height="34" rx="3" fill="#fff1e5"/>
-<circle cx="413" cy="1510" r="2.2" fill="#bc4c00"/>
-<text x="422" y="1514" font-size="12.5" fill="#bc4c00">Merging the plan PR is the approval</text>
-<text x="422" y="1531" font-size="12.5" fill="#bc4c00">that starts the build</text>
-<rect x="672" y="1391" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
-<circle cx="685" cy="1410" r="2.2" fill="#59636e"/>
-<text x="694" y="1414" font-size="12.5" fill="#1f2328">Git hooks: no commits to main</text>
-<circle cx="685" cy="1432" r="2.2" fill="#59636e"/>
-<text x="694" y="1436" font-size="12.5" fill="#1f2328">Failing test locked once committed</text>
-<circle cx="685" cy="1454" r="2.2" fill="#59636e"/>
-<text x="694" y="1458" font-size="12.5" fill="#1f2328">Deny: merge, deploy, --no-verify,</text>
-<text x="694" y="1475" font-size="12.5" fill="#1f2328">applying or editing migrations</text>
-<circle cx="685" cy="1493" r="2.2" fill="#59636e"/>
-<text x="694" y="1497" font-size="12.5" fill="#1f2328">Ask: edits to protected paths</text>
-<rect x="677" y="1506" width="240" height="34" rx="3" fill="#fff1e5"/>
-<circle cx="685" cy="1515" r="2.2" fill="#bc4c00"/>
-<text x="694" y="1519" font-size="12.5" fill="#bc4c00">In CI, ask rules can&#x27;t be approved,</text>
-<text x="694" y="1536" font-size="12.5" fill="#bc4c00">so protected-path edits are denied</text>
-<rect x="944" y="1391" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
-<circle cx="957" cy="1410" r="2.2" fill="#59636e"/>
-<text x="966" y="1414" font-size="12.5" fill="#1f2328">spec-check.sh: plan matches diff</text>
-<circle cx="957" cy="1432" r="2.2" fill="#59636e"/>
-<text x="966" y="1436" font-size="12.5" fill="#1f2328">spec-check.sh: verdict passes</text>
-<circle cx="957" cy="1454" r="2.2" fill="#59636e"/>
-<text x="966" y="1458" font-size="12.5" fill="#1f2328">spec-check.sh: test commit before the</text>
-<text x="966" y="1475" font-size="12.5" fill="#1f2328">fix</text>
-<circle cx="957" cy="1493" r="2.2" fill="#59636e"/>
-<text x="966" y="1497" font-size="12.5" fill="#1f2328">spec-check.sh: UI change has</text>
-<text x="966" y="1514" font-size="12.5" fill="#1f2328">screenshots newer than the code</text>
-<rect x="1216" y="1391" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
-<circle cx="1229" cy="1410" r="2.2" fill="#59636e"/>
-<text x="1238" y="1414" font-size="12.5" fill="#1f2328">Before gh pr create or gh pr ready:</text>
-<text x="1238" y="1431" font-size="12.5" fill="#1f2328">spec check and mutation check must</text>
-<text x="1238" y="1448" font-size="12.5" fill="#1f2328">pass</text>
-<rect x="1221" y="1457" width="240" height="34" rx="3" fill="#fff1e5"/>
-<circle cx="1229" cy="1466" r="2.2" fill="#bc4c00"/>
-<text x="1238" y="1470" font-size="12.5" fill="#bc4c00">Build ends still a draft or with no PR:</text>
-<text x="1238" y="1487" font-size="12.5" fill="#bc4c00">the workflow comments</text>
-<rect x="1221" y="1496" width="240" height="51" rx="3" fill="#fff1e5"/>
-<circle cx="1229" cy="1505" r="2.2" fill="#bc4c00"/>
-<text x="1238" y="1509" font-size="12.5" fill="#bc4c00">Only write access starts fix runs;</text>
-<text x="1238" y="1526" font-size="12.5" fill="#bc4c00">Codex rounds capped</text>
-<text x="1238" y="1543" font-size="12.5" fill="#bc4c00">(AGENT_MAX_CODEX_ROUNDS)</text>
-<rect x="1488" y="1391" width="250" height="170" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
-<circle cx="1501" cy="1410" r="2.2" fill="#59636e"/>
-<text x="1510" y="1414" font-size="12.5" fill="#1f2328">Only the owner merges</text>
-<circle cx="1501" cy="1432" r="2.2" fill="#59636e"/>
-<text x="1510" y="1436" font-size="12.5" fill="#1f2328">pre-push hook: no pushes to main</text>
-<circle cx="1501" cy="1454" r="2.2" fill="#59636e"/>
-<text x="1510" y="1458" font-size="12.5" fill="#1f2328">Deny rules: agents can&#x27;t merge,</text>
-<text x="1510" y="1475" font-size="12.5" fill="#1f2328">deploy or apply migrations</text>
-<circle cx="1501" cy="1493" r="2.2" fill="#59636e"/>
-<text x="1510" y="1497" font-size="12.5" fill="#1f2328">New or changed NuGet packages need</text>
-<text x="1510" y="1514" font-size="12.5" fill="#1f2328">protected-ok</text>
+<text x="24" y="1446" font-size="13" font-weight="600" fill="#59636e">Gates</text>
+<rect x="128" y="1423" width="250" height="243" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="141" cy="1442" r="2.2" fill="#59636e"/>
+<text x="150" y="1446" font-size="12.5" fill="#1f2328">Owner decides what gets built</text>
+<rect x="133" y="1455" width="240" height="34" rx="3" fill="#fff1e5"/>
+<circle cx="141" cy="1464" r="2.2" fill="#bc4c00"/>
+<text x="150" y="1468" font-size="12.5" fill="#bc4c00">Only AGENT_USERS can label, on</text>
+<text x="150" y="1485" font-size="12.5" fill="#bc4c00">issues they opened (agent_gate.py)</text>
+<rect x="400" y="1423" width="250" height="243" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="413" cy="1442" r="2.2" fill="#59636e"/>
+<text x="422" y="1446" font-size="12.5" fill="#1f2328">Agent stops after propose</text>
+<circle cx="413" cy="1464" r="2.2" fill="#59636e"/>
+<text x="422" y="1468" font-size="12.5" fill="#1f2328">Owner approves the plan and the</text>
+<text x="422" y="1485" font-size="12.5" fill="#1f2328">mock-up</text>
+<circle cx="413" cy="1503" r="2.2" fill="#59636e"/>
+<text x="422" y="1507" font-size="12.5" fill="#1f2328">spec-check.sh: mock-up committed</text>
+<text x="422" y="1524" font-size="12.5" fill="#1f2328">before UI code</text>
+<rect x="405" y="1533" width="240" height="34" rx="3" fill="#fff1e5"/>
+<circle cx="413" cy="1542" r="2.2" fill="#bc4c00"/>
+<text x="422" y="1546" font-size="12.5" fill="#bc4c00">Merging the plan PR is the approval</text>
+<text x="422" y="1563" font-size="12.5" fill="#bc4c00">that starts the build</text>
+<rect x="672" y="1423" width="250" height="243" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="685" cy="1442" r="2.2" fill="#59636e"/>
+<text x="694" y="1446" font-size="12.5" fill="#1f2328">Git hooks: no commits to main</text>
+<circle cx="685" cy="1464" r="2.2" fill="#59636e"/>
+<text x="694" y="1468" font-size="12.5" fill="#1f2328">Failing test locked once committed</text>
+<circle cx="685" cy="1486" r="2.2" fill="#59636e"/>
+<text x="694" y="1490" font-size="12.5" fill="#1f2328">Deny: merge, deploy, --no-verify,</text>
+<text x="694" y="1507" font-size="12.5" fill="#1f2328">applying or editing migrations</text>
+<circle cx="685" cy="1525" r="2.2" fill="#59636e"/>
+<text x="694" y="1529" font-size="12.5" fill="#1f2328">Ask: edits to protected paths</text>
+<rect x="677" y="1538" width="240" height="34" rx="3" fill="#fff1e5"/>
+<circle cx="685" cy="1547" r="2.2" fill="#bc4c00"/>
+<text x="694" y="1551" font-size="12.5" fill="#bc4c00">In CI, ask rules can&#x27;t be approved,</text>
+<text x="694" y="1568" font-size="12.5" fill="#bc4c00">so protected-path edits are denied</text>
+<rect x="944" y="1423" width="250" height="243" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="957" cy="1442" r="2.2" fill="#59636e"/>
+<text x="966" y="1446" font-size="12.5" fill="#1f2328">spec-check.sh: plan matches diff</text>
+<circle cx="957" cy="1464" r="2.2" fill="#59636e"/>
+<text x="966" y="1468" font-size="12.5" fill="#1f2328">spec-check.sh: verdict passes</text>
+<circle cx="957" cy="1486" r="2.2" fill="#59636e"/>
+<text x="966" y="1490" font-size="12.5" fill="#1f2328">spec-check.sh: test commit before the</text>
+<text x="966" y="1507" font-size="12.5" fill="#1f2328">fix</text>
+<circle cx="957" cy="1525" r="2.2" fill="#59636e"/>
+<text x="966" y="1529" font-size="12.5" fill="#1f2328">spec-check.sh: UI change has</text>
+<text x="966" y="1546" font-size="12.5" fill="#1f2328">screenshots newer than the code</text>
+<rect x="1216" y="1423" width="250" height="243" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="1229" cy="1442" r="2.2" fill="#59636e"/>
+<text x="1238" y="1446" font-size="12.5" fill="#1f2328">Before gh pr create or gh pr ready:</text>
+<text x="1238" y="1463" font-size="12.5" fill="#1f2328">spec check and mutation check must</text>
+<text x="1238" y="1480" font-size="12.5" fill="#1f2328">pass</text>
+<rect x="1221" y="1489" width="240" height="51" rx="3" fill="#fff1e5"/>
+<circle cx="1229" cy="1498" r="2.2" fill="#bc4c00"/>
+<text x="1238" y="1502" font-size="12.5" fill="#bc4c00">Build ends still a draft or with no PR:</text>
+<text x="1238" y="1519" font-size="12.5" fill="#bc4c00">the workflow comments with the</text>
+<text x="1238" y="1536" font-size="12.5" fill="#bc4c00">agent&#x27;s last message</text>
+<rect x="1221" y="1545" width="240" height="51" rx="3" fill="#fff1e5"/>
+<circle cx="1229" cy="1554" r="2.2" fill="#bc4c00"/>
+<text x="1238" y="1558" font-size="12.5" fill="#bc4c00">After every run: the workflow pushes</text>
+<text x="1238" y="1575" font-size="12.5" fill="#bc4c00">commits the agent couldn&#x27;t push</text>
+<text x="1238" y="1592" font-size="12.5" fill="#bc4c00">(token lasts an hour)</text>
+<rect x="1221" y="1601" width="240" height="51" rx="3" fill="#fff1e5"/>
+<circle cx="1229" cy="1610" r="2.2" fill="#bc4c00"/>
+<text x="1238" y="1614" font-size="12.5" fill="#bc4c00">Only write access starts fix runs;</text>
+<text x="1238" y="1631" font-size="12.5" fill="#bc4c00">Codex rounds capped</text>
+<text x="1238" y="1648" font-size="12.5" fill="#bc4c00">(AGENT_MAX_CODEX_ROUNDS)</text>
+<rect x="1488" y="1423" width="250" height="243" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="1501" cy="1442" r="2.2" fill="#59636e"/>
+<text x="1510" y="1446" font-size="12.5" fill="#1f2328">Only the owner merges</text>
+<circle cx="1501" cy="1464" r="2.2" fill="#59636e"/>
+<text x="1510" y="1468" font-size="12.5" fill="#1f2328">pre-push hook: no pushes to main</text>
+<circle cx="1501" cy="1486" r="2.2" fill="#59636e"/>
+<text x="1510" y="1490" font-size="12.5" fill="#1f2328">Deny rules: agents can&#x27;t merge,</text>
+<text x="1510" y="1507" font-size="12.5" fill="#1f2328">deploy or apply migrations</text>
+<circle cx="1501" cy="1525" r="2.2" fill="#59636e"/>
+<text x="1510" y="1529" font-size="12.5" fill="#1f2328">New or changed NuGet packages need</text>
+<text x="1510" y="1546" font-size="12.5" fill="#1f2328">protected-ok</text>
 <path d="M1341.0,475 V451 H797.0 V474" fill="none" stroke="#8250df" stroke-width="2" marker-end="url(#arrow-loop)"/>
 <path d="M1069.0,475 V451" stroke="#8250df" stroke-width="2"/>
 <circle cx="1069.0" cy="451" r="3.5" fill="#8250df"/>
 <text x="1069.0" y="443" font-size="12.5" font-weight="600" fill="#8250df" text-anchor="middle">↺ FAIL verdict on [4. Check] or [5. PR and review] loops back to [3. Build]; with new commits on the same branch</text>
-<path d="M277.0,1563 V1585 H773.0 V1564" fill="none" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-skip)"/>
-<text x="525.0" y="1603" font-size="12" fill="#6e7781" text-anchor="middle">&quot;no-spec&quot; github label skips [2. Plan] step.</text>
-<path d="M821.0,1563 V1585 H1317.0 V1564" fill="none" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-skip)"/>
-<text x="1069.0" y="1603" font-size="12" fill="#6e7781" text-anchor="middle">&quot;no-spec&quot; github label skips [4. Check] step.</text>
-<rect x="168" y="1669" width="1298" height="133" rx="8" fill="#f0fff4" stroke="#1a7f37" stroke-width="1.5"/>
-<text x="184" y="1691" font-size="14" font-weight="600" fill="#1a7f37">↻ Harness evals: when AGENTS.md, skills, hooks, agents or check scripts change</text>
-<text x="190" y="1717" font-size="12.5" fill="#1f2328">1. Owner runs scripts/eval-run.sh: the smoke set (~5 tasks), or all tasks for a baseline</text>
-<text x="190" y="1739" font-size="12.5" fill="#1f2328">2. Real tasks from the repo (remove, replay, bugfix) go through stages 1 to 6 in a throwaway copy</text>
-<text x="190" y="1761" font-size="12.5" fill="#1f2328">3. Scored on 6 checks: committed, unit, spec, mutation, format, hidden answer-key tests</text>
-<text x="190" y="1783" font-size="12.5" fill="#1f2328">4. Compared with the last run at the same agent, model and effort: keep or revert the change</text>
-<path d="M1613.0,1563 V1735.5 H1469" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
-<text x="1605.0" y="1648.25" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="end">harness change merged</text>
-<path d="M166,1735.5 H112 V982.0 H125" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
-<text x="104" y="1358.75" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle" transform="rotate(-90 104 1358.75)">results shape the Rules</text>
+<path d="M277.0,1668 V1690 H773.0 V1669" fill="none" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-skip)"/>
+<text x="525.0" y="1708" font-size="12" fill="#6e7781" text-anchor="middle">&quot;no-spec&quot; github label skips [2. Plan] step.</text>
+<path d="M821.0,1668 V1690 H1317.0 V1669" fill="none" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-skip)"/>
+<text x="1069.0" y="1708" font-size="12" fill="#6e7781" text-anchor="middle">&quot;no-spec&quot; github label skips [4. Check] step.</text>
+<rect x="168" y="1774" width="1298" height="133" rx="8" fill="#f0fff4" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="184" y="1796" font-size="14" font-weight="600" fill="#1a7f37">↻ Harness evals: when AGENTS.md, skills, hooks, agents or check scripts change</text>
+<text x="190" y="1822" font-size="12.5" fill="#1f2328">1. Owner runs scripts/eval-run.sh: the smoke set (~5 tasks), or all tasks for a baseline</text>
+<text x="190" y="1844" font-size="12.5" fill="#1f2328">2. Real tasks from the repo (remove, replay, bugfix) go through stages 1 to 6 in a throwaway copy</text>
+<text x="190" y="1866" font-size="12.5" fill="#1f2328">3. Scored on 6 checks: committed, unit, spec, mutation, format, hidden answer-key tests</text>
+<text x="190" y="1888" font-size="12.5" fill="#1f2328">4. Compared with the last run at the same agent, model and effort: keep or revert the change</text>
+<path d="M1613.0,1668 V1840.5 H1469" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
+<text x="1605.0" y="1753.25" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="end">harness change merged</text>
+<path d="M166,1840.5 H112 V982.0 H125" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
+<text x="104" y="1411.25" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle" transform="rotate(-90 104 1411.25)">results shape the Rules</text>
 </svg>
