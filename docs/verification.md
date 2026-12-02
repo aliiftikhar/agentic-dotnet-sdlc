@@ -58,4 +58,4 @@ See [`examples/add-order-note/verification.md`](examples/add-order-note/verifica
 - **A first-visit prompt covered every guest screenshot,** because each headless browser is a new visitor. A saved guest session (`--setup-guest`) fixed it.
 - **`git log --follow` didn't find a file's first commit after its folder was archived.** The spec check also searches the change's original path.
 - **Use made-up data in mock-ups and a test account for screenshots.** Both are committed, so they stay in history.
-- **On a private repo without branch protection, CI checks and labels are signals, not gates.** Claude's deny rules and hooks block Claude; for Codex and people, a red check is a message to the person merging.
+- **Without branch protection or a ruleset, CI checks and labels are signals, not gates.** Claude's deny rules and hooks block Claude; for Codex and people, a red check is a message to the person merging.
