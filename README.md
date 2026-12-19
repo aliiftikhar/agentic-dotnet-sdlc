@@ -111,6 +111,17 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | `templates/docs/threat-model.md`, `templates/.agents/skills/policy-review/` | A threat model for agents in your repo; the policy review checks harness changes against it |
 | `docs/agent-runs.md` | How a change goes through, setup (secrets, Claude app, label, Codex token), why it's shaped this way, measured costs and lessons learned |
 
+### v3.5: comparing models in the evals
+
+| Path | What it is |
+|------|------------|
+| `templates/scripts/eval_run.py` | **More agents:** `--agent copilot` (GitHub Copilot CLI) and `--provider openrouter` (Claude Code with a model sold elsewhere, under its own config folder). **No secrets in snapshots:** secret values in `appsettings*.json` and key-shaped strings become `eval-placeholder` before any agent starts. **Send-backs and cost per task:** verifier runs and FAIL verdicts, mutation check runs and failures, and an API-equivalent cost, read from each agent's own session files. **Brief drift:** `hidden_tests_sha` per task, and `--check` fails when a hidden test file changes |
+| `templates/scripts/eval-report.sh`, `templates/scripts/eval_report.py` | **Model comparison report:** a table and SVG charts (passes, cost and minutes per task, send-backs, cost against passes) from any results files, one row per file |
+| `templates/scripts/tests/test_eval_run.py` | Tests for the scrubbing, the send-back counts, the Copilot and OpenRouter adapters, brief drift and the report |
+| `templates/scripts/model-prices.json`, `templates/scripts/cost_report.py` | Prices for GPT, MAI, Gemini and an OpenRouter model; Codex verifier subagents found by name in Codex 0.173 and later |
+| `templates/scripts/migration-check.sh` | Handles EF Core 11, which also writes the migration id in the class name and the snapshot |
+| `docs/evals.md` | Comparing models: setup, what each agent loads, how cost is worked out, and lessons |
+
 ## Using it today
 
 1. Copy `templates/` into the root of your repository (put `tests/` files into your unit test project).

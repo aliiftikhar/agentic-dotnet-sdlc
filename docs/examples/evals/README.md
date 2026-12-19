@@ -1,6 +1,6 @@
 # Example eval tasks
 
-Three tasks in the same made-up shop domain as `../add-order-note/`, one of each kind. They show the format; the paths, code and tests are illustrative, so these patches won't apply to your repository. Write your own from your code and history, and check each with `scripts/eval-run.sh --check --tasks <id>`.
+Three tasks in the same made-up shop domain as `../add-order-note/`, one of each kind. They show the format; the paths, code and tests are illustrative, so these patches won't apply to your repository, and the `hidden_tests_sha` hashes are made up. Write your own from your code and history, and check each with `scripts/eval-run.sh --check --tasks <id>`.
 
 | Task | Kind | Setup | Answer key |
 |------|------|-------|------------|

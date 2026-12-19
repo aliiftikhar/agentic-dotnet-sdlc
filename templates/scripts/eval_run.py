@@ -1,12 +1,15 @@
 """Harness evals runner. Use it through scripts/eval-run.sh (see that file for usage).
 
-Gives real tasks cut from this repository to Claude Code or Codex in a temporary, history-free copy
-with no git remote, runs the normal flow (propose, an automatic approval, apply, verify, archive)
-and scores the result. Standard library only. See docs/evals.md in agentic-dotnet-sdlc.
+Gives real tasks cut from this repository to Claude Code, Codex or GitHub Copilot CLI in a temporary,
+history-free copy with no git remote and no committed secrets, runs the normal flow (propose, an automatic
+approval, apply, verify, archive) and scores the result. It also counts verifier send-backs and mutation
+check failures, and works out an API-equivalent cost. Standard library only. See docs/evals.md in
+agentic-dotnet-sdlc.
 """
 
 import argparse
 import datetime as dt
+import glob
 import json
 import os
 import re
@@ -15,7 +18,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
+
+import cost_report
 
 # --- Configure for your repository -------------------------------------------------
 API_PROJECT = "<ApiProject>"              # folder of the API project (use cases, repositories, Program.cs)
@@ -25,10 +31,12 @@ TEST_USECASES_DIR = f"{TEST_PROJECT}/UseCases"
 REPOSITORY_FILE = f"{API_PROJECT}/<RepositoriesFolder>/{{name}}Repository.cs"   # or None if use cases have none
 PROGRAM_FILE = f"{API_PROJECT}/Program.cs"  # holds the repository registration and the endpoint
 # Defaults keep runs comparable and within plan limits; override with --model and --effort.
-# Use the current model names your CLIs list (`claude --help`, `codex` model picker).
-DEFAULT_MODEL = {"claude": "sonnet", "codex": "<codex-model>"}
+# Use the current model names your CLIs list (`claude --help`, `codex` model picker, `copilot --help`).
+DEFAULT_MODEL = {"claude": "sonnet", "codex": "<codex-model>", "copilot": "<copilot-model>"}
 DEFAULT_EFFORT = "medium"
 TIMEOUT_MINUTES = 45
+# Files left out of every snapshot, e.g. local notes that hold copies of real secrets and no task needs.
+EXCLUDED_FILES = ()
 # -----------------------------------------------------------------------------------
 
 REPO = Path(__file__).resolve().parent.parent
@@ -37,11 +45,31 @@ SETS_DIR = REPO / "evals" / "sets"  # named task sets, e.g. smoke.txt: one id pe
 RESULTS_DIR = REPO / "evals" / "results"
 LOGS_DIR = RESULTS_DIR / "logs"  # agent transcripts and check output; git-ignored
 HIDDEN_DIR = f"{TEST_PROJECT}/EvalHidden"
-
 LIMIT_EXIT = 75  # exit code when a usage limit or API outage stops the run; rerun with the same --run-id
 # Matched against the agent's final message, and its raw output only when the turn errored.
-LIMIT_RE = re.compile(r"connection_failed|can't reach the API server|usage.limit|hit your [\w -]*limit|"
-                      r"limit reached|session limit|weekly limit|usage_limit_reached", re.I)
+LIMIT_RE = re.compile(r"connection_failed|can't reach the API server|usage.limit|hit your [\w -]*limit|limit reached|session limit|weekly limit|usage_limit_reached|requires more credits"
+                      # Copilot's AI-credit budget; the exact wording isn't confirmed yet.
+                      r"|budget limit|out of (?:ai )?credits|insufficient (?:ai )?credits|ai credits? (?:limit|exhausted)", re.I)
+
+# Secrets in committed config files must not reach the providers under test (threat model T6).
+PLACEHOLDER = "eval-placeholder"
+SECRET_NAME_RE = re.compile(r"(?:api_?key|secret(?:key)?|token|password|pwd)$", re.I)
+# Common key shapes; add the ones your providers use.
+KEY_SHAPE_RE = re.compile(r"\b(?:sk|pk|rk|whsec)_(?:live|test)_[A-Za-z0-9]{8,}|\bsk-[A-Za-z0-9_-]{20,}"
+                          r"|\b(?:ghp|ghs|gho|github_pat)_[A-Za-z0-9_]{20,}|\bAIza[A-Za-z0-9_-]{30,}")
+# The mutation check's result lines, at the start of a line, so reading the script's source doesn't count.
+MUTATION_PASS_RE = re.compile(r"^(?:Partial mutation check passed|Mutation check passed: \d)", re.M)
+MUTATION_FAIL_RE = re.compile(r"^Mutation check(?: FAILED: \d|: Stryker failed)", re.M)
+VERDICT_RE = re.compile(r"\b(PASS|FAIL)\b")
+CLAUDE_PROJECTS = Path.home() / ".claude" / "projects"
+CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
+COPILOT_STATE = Path.home() / ".copilot" / "session-state"
+CREDIT_USD = 0.01  # one GitHub Copilot AI credit; usage is reported in nano credits
+OPENROUTER_API = "https://openrouter.ai/api"
+OPENROUTER_KEY_ENV = "OPENROUTER_API_KEY"
+# Claude Code's own config folder for OpenRouter runs: its sign-in is never sent to OpenRouter,
+# and its session files stay apart from the owner's.
+OPENROUTER_CONFIG = Path.home() / ".claude-openrouter"
 
 APPROVAL = ("Approved. Apply it and finish the change up to the archive, committing on your branch. "
             "There is no remote: don't push or open a pull request.")
@@ -53,6 +81,24 @@ CLAUDE_ALLOWED = [
     "Bash(find *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(sed -n *)", "Bash(mkdir *)",
     "Bash(diff *)", "Bash(sort *)", "Bash(jq *)",
 ]
+
+
+
+
+def copilot_allowed(folder):
+    """Copilot rules matching CLAUDE_ALLOWED. Copilot matches a command by name, so each script is listed.
+    Claude rules that narrow a command by its arguments (`bash scripts/*`, `sed -n *`) have no Copilot
+    equivalent and are left out: `shell(bash:*)` would allow any command through `bash -c`, and
+    `shell(sed:*)` would allow `sed -i`. Copilot runs read-only commands such as `sed -n` without asking."""
+    rules = ["write"]
+    for rule in CLAUDE_ALLOWED:
+        pattern = rule[len("Bash("):-1]
+        command, _, rest = pattern.partition(" ")
+        if "/" not in command and rest == "*":
+            rules.append(f"shell({command}:*)")
+    for script in sorted(f for f in (Path(folder) / "scripts").glob("*") if f.is_file()):
+        rules += [f"shell(scripts/{script.name}:*)", f"shell(./scripts/{script.name}:*)"]
+    return sorted(set(rules))
 
 
 # ---------- tasks ----------
@@ -71,9 +117,11 @@ def parse_task(path):
         if value.startswith("[") and value.endswith("]"):
             value = [v.strip() for v in value[1:-1].split(",") if v.strip()]
         meta[key.strip()] = value
-    for key in ("id", "kind", "setup", "hidden_tests"):
+    for key in ("id", "kind", "setup", "hidden_tests", "hidden_tests_sha"):
         if key not in meta:
             raise ValueError(f"{path.name}: missing {key}")
+    if not isinstance(meta["hidden_tests_sha"], list) or len(meta["hidden_tests_sha"]) != len(meta["hidden_tests"]):
+        raise ValueError(f"{path.name}: hidden_tests_sha needs one hash per hidden test file")
     if meta["kind"] not in ("remove", "replay", "bugfix"):
         raise ValueError(f"{path.name}: unknown kind {meta['kind']}")
     if meta["id"] != path.stem:
@@ -84,7 +132,7 @@ def parse_task(path):
 
 
 def load_tasks(ids):
-    tasks = [parse_task(p) for p in sorted(TASKS_DIR.glob("*.md"))]
+    tasks = [parse_task(p) for p in sorted(TASKS_DIR.glob("*.md")) if p.name != "README.md"]
     if ids:
         wanted = []
         for i in (i.strip() for i in ids.split(",")):
@@ -134,6 +182,9 @@ def make_snapshot(ref):
     folder = Path(tempfile.mkdtemp(prefix="harness-eval-"))
     archive = subprocess.run(["git", "archive", sha], cwd=REPO, stdout=subprocess.PIPE, check=True).stdout
     subprocess.run(["tar", "-x", "-C", str(folder)], input=archive, check=True)
+    for name in EXCLUDED_FILES:
+        (folder / name).unlink(missing_ok=True)
+    scrub_secrets(folder)
     init_repo(folder, "Snapshot")
     return folder, sha
 
@@ -147,6 +198,50 @@ def init_repo(folder, message):
             git(folder, "config", key, value)
     git(folder, "add", "-A")
     git(folder, "commit", "-q", "-m", message)
+
+
+def secret_values(data, secret_parent=False):
+    """String values under secret-named keys (or anywhere under ConnectionStrings) in parsed JSON."""
+    found = []
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if isinstance(value, str):
+                if value and value != PLACEHOLDER and (secret_parent or SECRET_NAME_RE.search(key)):
+                    found.append(value)
+            else:
+                found += secret_values(value, secret_parent or key == "ConnectionStrings")
+    elif isinstance(data, list):
+        for value in data:
+            found += secret_values(value, secret_parent)
+    return found
+
+
+def scrub_secrets(folder):
+    """Replace secret values in a snapshot with PLACEHOLDER: secret-named keys (and connection strings) in
+    appsettings*.json and key-shaped strings in any text file. Returns the files changed."""
+    changed = []
+    for path in sorted(Path(folder).rglob("*")):
+        if not path.is_file() or ".git" in path.parts or path.stat().st_size > 5_000_000:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        new = text
+        if path.name.startswith("appsettings") and path.suffix == ".json":
+            try:
+                values = secret_values(json.loads(text))
+            except ValueError:
+                values = []
+            for value in values:
+                new = new.replace(json.dumps(value, ensure_ascii=False), json.dumps(PLACEHOLDER))
+            if values and secret_values(json.loads(new)):
+                raise RuntimeError(f"{path.relative_to(folder)}: secret values left after scrubbing")
+        new = KEY_SHAPE_RE.sub(PLACEHOLDER, new)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+            changed.append(str(path.relative_to(folder)))
+    return changed
 
 
 def remove_usecase(folder, name):
@@ -192,7 +287,7 @@ def apply_setup(folder, task):
 
 def set_verifier_model(folder, agent, model):
     """Point the snapshot's verifier subagent at its own model. The repo's own files don't change."""
-    if agent == "claude":
+    if agent in ("claude", "copilot"):  # Copilot CLI loads the verifier from .claude/agents too
         path = folder / ".claude" / "agents" / "verifier.md"
         text, count = re.subn(r"^model: .*$", f"model: {model}", path.read_text(), count=1, flags=re.M)
         if count != 1:
@@ -265,10 +360,37 @@ def script_check(folder, script):
 # ---------- agents ----------
 
 def cli_version(agent):
-    return run([agent, "--version"], REPO)[1].strip()
+    out = run([agent, "--version"], REPO)[1].strip()
+    return out.splitlines()[0] if out else out  # Copilot adds an update hint on a second line
 
 
-def run_claude(folder, prompt, model, effort, session, timeout):
+def openrouter_env(model):
+    """Environment for Claude Code talking to OpenRouter: every model alias points at the model under test,
+    and the key goes only to Claude Code, not under its own name to the agent's commands."""
+    key = os.environ.get(OPENROUTER_KEY_ENV)
+    if not key:
+        raise RuntimeError(f"{OPENROUTER_KEY_ENV} isn't set")
+    env = {k: v for k, v in os.environ.items() if k != OPENROUTER_KEY_ENV and not k.startswith("ANTHROPIC_")}
+    env.update(ANTHROPIC_BASE_URL=OPENROUTER_API, ANTHROPIC_AUTH_TOKEN=key, ANTHROPIC_API_KEY="",
+               CLAUDE_CONFIG_DIR=str(OPENROUTER_CONFIG), ANTHROPIC_SMALL_FAST_MODEL=model,
+               **{f"ANTHROPIC_DEFAULT_{alias}_MODEL": model for alias in ("OPUS", "SONNET", "HAIKU")})
+    return env
+
+
+def openrouter_spend():
+    """Total spent on the OpenRouter key so far, in USD, or None if it can't be read."""
+    key = os.environ.get(OPENROUTER_KEY_ENV)
+    if not key:
+        return None
+    request = urllib.request.Request(f"{OPENROUTER_API}/v1/key", headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return float(json.load(response)["data"]["usage"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def run_claude(folder, prompt, model, effort, session, timeout, env=None):
     cmd = ["claude", "-p", prompt, "--output-format", "json", "--permission-mode", "acceptEdits",
            "--allowedTools", *CLAUDE_ALLOWED]
     if model:
@@ -277,11 +399,12 @@ def run_claude(folder, prompt, model, effort, session, timeout):
         cmd += ["--effort", effort]
     if session:
         cmd += ["--resume", session]
-    code, out = run(cmd, folder, timeout=timeout)
+    code, out = run(cmd, folder, timeout=timeout, env=env)
     info = {"raw": out, "code": code}
     try:
-        data = json.loads(out[out.index("{"):])
-    except ValueError:
+        # Claude Code may print a warning line first, e.g. "[claude-code:unrecognized_model] {...}" for a non-Claude model.
+        data = json.loads(out[re.search(r"^\{", out, re.M).start():])
+    except (AttributeError, ValueError):
         return info
     usage = data.get("usage") or {}
     info.update(session=data.get("session_id"), message=data.get("result") or "", is_error=data.get("is_error"),
@@ -332,6 +455,227 @@ def run_codex(folder, prompt, model, effort, session, timeout):
     return info
 
 
+def run_copilot(folder, prompt, model, effort, session, timeout):
+    cmd = ["copilot", "-p", prompt, "--output-format", "json", "--no-ask-user", "--no-auto-update",
+           "--allow-tool", *copilot_allowed(folder), "--deny-tool", "shell(git push)"]
+    if model:
+        cmd += ["--model", model]
+    if effort:
+        cmd += ["--reasoning-effort", effort]
+    if session:
+        cmd += ["--resume", session]
+    code, out = run(cmd, folder, timeout=timeout)
+    info = {"raw": out, "code": code, "session": session, "message": "", "models": []}
+    for line in out.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        data = event.get("data") or {}
+        if event.get("type") == "result":
+            info["session"] = event.get("sessionId") or info["session"]
+            info["is_error"] = event.get("exitCode") not in (0, None)
+        elif event.get("type") == "assistant.message" and not event.get("agentId") and data.get("content"):
+            info["message"] = data["content"]
+        elif event.get("type") == "session.error":
+            info["is_error"] = True
+            info["message"] = data.get("message") or json.dumps(data)
+    return info
+
+
+def json_outputs(data):
+    """Every string under an "output" key in parsed JSON (Codex wraps command output this way)."""
+    if isinstance(data, dict):
+        return [v for k, v in data.items() if k == "output" and isinstance(v, str)] + \
+            [o for k, v in data.items() if k != "output" for o in json_outputs(v)]
+    if isinstance(data, list):
+        return [o for v in data for o in json_outputs(v)]
+    return []
+
+
+def tool_text(content):
+    """Text of a tool result: a string, or a list of text blocks. A block that is JSON gives its "output"
+    values, so each command output line starts a line."""
+    blocks = content if isinstance(content, list) else [content]
+    texts = []
+    for block in blocks:
+        text = block.get("text", "") if isinstance(block, dict) else block
+        if not isinstance(text, str):
+            continue
+        try:
+            outputs = json_outputs(json.loads(text))
+        except ValueError:
+            outputs = None
+        texts += outputs if outputs else [text]
+    return "\n".join(texts)
+
+
+def mutation_counts(text):
+    passed, failed = len(MUTATION_PASS_RE.findall(text)), len(MUTATION_FAIL_RE.findall(text))
+    return passed + failed, failed
+
+
+def verdict_of(message):
+    """The verifier's verdict: the first PASS or FAIL in its last message, or None."""
+    m = VERDICT_RE.search(message or "")
+    return m.group(1) if m else None
+
+
+def empty_metrics():
+    return {"verifier_runs": 0, "verifier_fail_verdicts": 0, "verifier_no_verdict": 0,
+            "mutation_runs": 0, "mutation_fails": 0}
+
+
+def add_verdict(metrics, message):
+    verdict = verdict_of(message)
+    metrics["verifier_runs"] += 1
+    metrics["verifier_fail_verdicts"] += verdict == "FAIL"
+    metrics["verifier_no_verdict"] += verdict is None
+
+
+def claude_metrics(session_ids, projects=CLAUDE_PROJECTS):
+    """Send-back counts from Claude Code's session files and their subagents. None if none are found."""
+    files = [Path(f) for sid in dict.fromkeys(i for i in session_ids if i)
+             for f in glob.glob(str(projects / "*" / f"{sid}.jsonl"))]
+    if not files:
+        return None
+    metrics, seen_results, seen_agents = empty_metrics(), set(), set()
+
+    def scan(path):
+        """Count mutation-check lines in tool results; return the last assistant text."""
+        last = ""
+        for entry in cost_report.read_jsonl(path):
+            message = entry.get("message") or {}
+            content = message.get("content")
+            if not isinstance(content, list):
+                continue
+            for block in content:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "tool_result" and block.get("tool_use_id") not in seen_results:
+                    seen_results.add(block.get("tool_use_id"))
+                    runs, fails = mutation_counts(tool_text(block.get("content")))
+                    metrics["mutation_runs"] += runs
+                    metrics["mutation_fails"] += fails
+                elif block.get("type") == "text" and message.get("role") == "assistant":
+                    last = block.get("text") or ""
+        return last
+
+    for path in files:
+        scan(path)
+        for meta_path in sorted((path.parent / path.stem / "subagents").glob("*.meta.json")):
+            agent = meta_path.name[:-len(".meta.json")]
+            transcript = meta_path.with_name(agent + ".jsonl")
+            if agent in seen_agents or not transcript.is_file():
+                continue
+            seen_agents.add(agent)
+            try:
+                agent_type = json.loads(meta_path.read_text()).get("agentType")
+            except ValueError:
+                agent_type = None
+            if agent_type == "verifier":
+                # Its own mutation runs confirm the work; they don't send it back.
+                saved = dict(metrics)
+                last = scan(transcript)
+                metrics.update(mutation_runs=saved["mutation_runs"], mutation_fails=saved["mutation_fails"])
+                add_verdict(metrics, last)
+            else:
+                scan(transcript)
+    return metrics
+
+
+def codex_session_files(folder, since, sessions=CODEX_SESSIONS):
+    """Codex session files (main and subagents) that ran in this snapshot folder, written since a time."""
+    roots = {str(folder).rstrip("/"), str(Path(folder).resolve()).rstrip("/")}
+    found = []
+    for path in glob.glob(str(sessions / "**" / "*.jsonl"), recursive=True):
+        if os.path.getmtime(path) < since:
+            continue
+        first = next(cost_report.read_jsonl(path), None) or {}
+        meta = first.get("payload") or {}
+        if first.get("type") == "session_meta" and any(cost_report.in_repo(meta.get("cwd", ""), r) for r in roots):
+            found.append((Path(path), meta))
+    return found
+
+
+def codex_metrics(folder, since, prices, sessions=CODEX_SESSIONS):
+    """Send-back counts, tokens and API-equivalent cost from Codex's session files. None if none are found."""
+    files = codex_session_files(folder, since, sessions)
+    if not files:
+        return None
+    metrics = empty_metrics()
+    tokens = cost_report.zero()
+    cost, priced = 0.0, True
+    for path, meta in files:
+        verifier = cost_report.is_codex_verifier(meta)
+        history_end = meta.get("subagent_history_start_ordinal") or 0  # a forked subagent replays its parent first
+        last = ""
+        for entry in cost_report.read_jsonl(path):
+            if (entry.get("ordinal") or 0) < history_end:
+                continue
+            payload = entry.get("payload") or {}
+            if entry.get("type") != "response_item":
+                continue
+            if payload.get("type") in ("function_call_output", "custom_tool_call_output") and not verifier:
+                runs, fails = mutation_counts(tool_text(payload.get("output")))
+                metrics["mutation_runs"] += runs
+                metrics["mutation_fails"] += fails
+            elif payload.get("type") == "message" and payload.get("role") == "assistant":
+                last = tool_text(payload.get("content")) or last
+        if verifier:
+            add_verdict(metrics, last)
+        cwd = meta.get("cwd", "")
+        for event in cost_report.codex_events(path, cwd) or []:
+            if event["kind"] != "response":
+                continue
+            for k, v in event["tokens"].items():
+                tokens[k] += v
+            event_cost = cost_report.cost_of(cost_report.price_for(prices, event["model"]), event["tokens"])
+            if event_cost is None:
+                priced = False
+            else:
+                cost += event_cost
+    metrics["tokens"] = tokens
+    metrics["cost_usd_api"] = round(cost, 4) if priced else None
+    return metrics
+
+
+def copilot_metrics(session_ids, states=COPILOT_STATE):
+    """Send-back counts, tokens and cost from Copilot CLI's session events. None if none are found.
+    Each turn ends with a session.shutdown holding that turn's tokens and AI credits; the verifier is a
+    subagent whose result comes back to the main agent as its `task` tool's output."""
+    files = [states / s / "events.jsonl" for s in dict.fromkeys(session_ids) if s]
+    files = [f for f in files if f.exists()]
+    if not files:
+        return None
+    metrics = empty_metrics()
+    tokens = {"input": 0, "cache_read": 0, "cache_write": 0, "output": 0}
+    nano, verifier_calls, models = 0, set(), set()
+    for path in files:
+        for entry in cost_report.read_jsonl(path):
+            kind, data = entry.get("type"), entry.get("data") or {}
+            if kind == "subagent.started" and data.get("agentName") == "verifier":
+                verifier_calls.add(data.get("toolCallId"))
+            elif kind == "tool.execution_complete" and not entry.get("agentId"):  # the main agent's own tools
+                text = tool_text((data.get("result") or {}).get("content"))
+                if data.get("toolCallId") in verifier_calls:
+                    add_verdict(metrics, text)
+                else:
+                    runs, fails = mutation_counts(text)
+                    metrics["mutation_runs"] += runs
+                    metrics["mutation_fails"] += fails
+            elif kind == "session.shutdown":
+                snapshot = data.get("accountingSnapshot") or {}
+                nano += snapshot.get("totalNanoAiu") or 0
+                for k in tokens:
+                    tokens[k] += ((snapshot.get("tokenDetails") or {}).get(k) or {}).get("tokenCount") or 0
+                models.update((snapshot.get("modelMetrics") or {}).keys())
+    metrics["tokens"] = tokens
+    metrics["cost_usd_api"] = round(nano / 1e9 * CREDIT_USD, 4)
+    metrics["copilot_models"] = sorted(models)
+    return metrics
+
+
 def changed_paths(folder):
     committed = run(["git", "diff", "--name-only", "main...HEAD"], folder)[1].split()
     pending = [l[3:] for l in run(["git", "status", "--porcelain"], folder)[1].splitlines()]
@@ -345,9 +689,21 @@ def verifier_fails(folder):
 
 # ---------- commands ----------
 
-def check_task(task, ref):
-    folder, _ = make_snapshot(ref)
+def hidden_tests_drift(task, ref):
+    """Hidden test files whose git blob hash on <ref> differs from the one recorded when the request was last checked."""
     problems = []
+    for path, recorded in zip(task["hidden_tests"], task["hidden_tests_sha"]):
+        code, out = run(["git", "rev-parse", f"{ref}:{path}"], REPO)
+        current = out.strip() if code == 0 else "missing"
+        if current != recorded:
+            problems.append(f"{path} changed since the request was checked ({recorded[:7]} -> {current[:7]}); "
+                            "re-read the request, then update hidden_tests_sha")
+    return problems
+
+
+def check_task(task, ref):
+    folder, sha = make_snapshot(ref)
+    problems = hidden_tests_drift(task, sha)
     try:
         hidden = {p: (folder / p).read_text() for p in task["hidden_tests"]}
         # 1. The answer key passes on today's code.
@@ -397,13 +753,20 @@ def run_task(task, args, run_id, sha, version, log_dir):
     record = {"run_id": run_id, "task": task["id"], "kind": task["kind"], "agent": args.agent,
               "model": args.build_model, "plan_model": args.plan_model, "build_model": args.build_model,
               "verify_model": args.verify_model, "effort": args.effort, "cli_version": version, "harness_sha": sha}
+    if args.provider:
+        record["provider"] = args.provider
     log = []
     try:
         # The verifier inherits the build turn's model unless told otherwise.
         verifier = (args.agent, args.verify_model) if args.verify_model != args.build_model else None
         hidden = prepare_start(folder, task, verifier)
         run_tests(folder)  # restore and build once, so the agent starts warm
-        agent = run_claude if args.agent == "claude" else run_codex
+        agent = {"claude": run_claude, "codex": run_codex, "copilot": run_copilot}[args.agent]
+        spent_before = None
+        if args.provider == "openrouter":
+            env = openrouter_env(args.build_model)
+            spent_before = openrouter_spend()
+            agent = lambda *a: run_claude(*a, env=env)  # noqa: E731
         deadline = started + TIMEOUT_MINUTES * 60
 
         first = agent(folder, task["request"], args.plan_model, args.effort, None, max(60, deadline - time.time()))
@@ -416,6 +779,7 @@ def run_task(task, args, run_id, sha, version, log_dir):
             turns.append(second)
         timed_out = any(t["code"] == 124 for t in turns)
         # A usage limit or API outage ends the run early; the task is rerun later, not scored as a failure.
+        # Raw output is checked only when the turn errored, so a task about rate limits doesn't trip it.
         limit_hit = any(LIMIT_RE.search((t.get("message") or "") + ((t.get("raw") or "") if t["code"] or t.get("is_error") else ""))
                         for t in turns)
 
@@ -431,7 +795,21 @@ def run_task(task, args, run_id, sha, version, log_dir):
             uncommitted=bool(run(["git", "status", "--porcelain"], folder)[1].strip()),
             verifier_fails=verifier_fails(folder),
             last_message=(turns[-1].get("message") or "")[:500],
+            sessions=[s for s in dict.fromkeys(t.get("session") for t in turns) if s],
         )
+        # Send-backs (and Codex's tokens and cost, including its subagents) from the agent's own session files.
+        if args.agent == "claude":
+            projects = OPENROUTER_CONFIG / "projects" if args.provider == "openrouter" else CLAUDE_PROJECTS
+            metrics = claude_metrics(record["sessions"], projects)
+            if metrics is not None:
+                metrics["cost_usd_api"] = record["cost_usd"]
+        elif args.agent == "copilot":
+            metrics = copilot_metrics(record["sessions"])
+            if metrics is not None:
+                record["models"] = metrics.pop("copilot_models") or record["models"]
+        else:
+            metrics = codex_metrics(folder, started, cost_report.load_prices())
+        record.update(metrics or {k: None for k in (*empty_metrics(), "cost_usd_api")})
 
         checks = {}
         # The work must be committed on a branch other than main, as AGENTS.md asks.
@@ -446,6 +824,12 @@ def run_task(task, args, run_id, sha, version, log_dir):
         checks["hidden"], out = run_tests(folder, "FullyQualifiedName~EvalHidden"); log.append(out)
         record["checks"] = checks
         record["passed"] = not timed_out and all(v == "pass" for v in checks.values())
+        if args.provider == "openrouter":
+            # Claude Code prices a non-Claude model wrongly; what the key was billed is the real cost.
+            # Read after the checks, so OpenRouter has had minutes to add the last requests.
+            spent_after = openrouter_spend()
+            billed = round(spent_after - spent_before, 4) if None not in (spent_before, spent_after) else None
+            record.update(cost_usd=billed, cost_usd_api=billed)
     except Exception as e:  # noqa: BLE001 - one broken task shouldn't stop the run
         record.update(passed=False, error=str(e)[:500], minutes=round((time.time() - started) / 60, 1))
     finally:
@@ -512,14 +896,17 @@ def summarise(agent, run_id, records):
 def main():
     parser = argparse.ArgumentParser(prog="scripts/eval-run.sh")
     parser.add_argument("--check", action="store_true", help="check the tasks are valid, without an agent")
-    parser.add_argument("--agent", choices=["claude", "codex"])
-    parser.add_argument("--model", help=f"default: {DEFAULT_MODEL['claude']} for claude, {DEFAULT_MODEL['codex']} for codex")
+    parser.add_argument("--agent", choices=["claude", "codex", "copilot"])
+    parser.add_argument("--model", help="default: " + ", ".join(f"{m} for {a}" for a, m in DEFAULT_MODEL.items()))
+    parser.add_argument("--provider", choices=["openrouter"],
+                        help="claude only: reach the model through OpenRouter (key in $OPENROUTER_API_KEY), "
+                             "e.g. --model <vendor>/<model>")
     parser.add_argument("--plan-model", help="model for the first turn (propose); default: --model")
     parser.add_argument("--build-model", help="model for the resumed turn (apply, policy review, archive); default: --model")
     parser.add_argument("--verify-model", help="model for the verifier subagent; default: --model")
     parser.add_argument("--run-id", help="continue this run: skip tasks it already recorded and append to its results file")
     parser.add_argument("--effort", default=DEFAULT_EFFORT,
-                        help=f"reasoning effort passed to the agent (default: {DEFAULT_EFFORT})")
+                        help=f"reasoning effort passed to the agent (default: {DEFAULT_EFFORT}); claude: low..max, codex: low..ultra, copilot: none..max")
     parser.add_argument("--tasks", help="comma-separated task ids or set names from evals/sets/ (e.g. smoke); default: all")
     parser.add_argument("--ref", default="main", help="the harness version to snapshot (default: main)")
     parser.add_argument("--keep", action="store_true", help="keep the snapshot folders for a look afterwards")
@@ -532,6 +919,12 @@ def main():
         sys.exit(0 if all(ok) else 1)
     if not args.agent:
         parser.error("--agent or --check is required")
+    if args.provider and args.agent != "claude":
+        parser.error("--provider works with --agent claude only")
+    if args.provider and not os.environ.get(OPENROUTER_KEY_ENV):
+        parser.error(f"--provider openrouter needs {OPENROUTER_KEY_ENV} set")
+    if args.provider and not args.model:
+        parser.error("--provider needs --model, an OpenRouter model id such as <vendor>/<model>")
     args.model = args.model or DEFAULT_MODEL[args.agent]
     args.plan_model = args.plan_model or args.model
     args.build_model = args.build_model or args.model
@@ -541,8 +934,9 @@ def main():
     run_id = args.run_id or dt.datetime.now().strftime("%Y-%m-%dT%H%M")
     sha = git(REPO, "rev-parse", args.ref)
     version = cli_version(args.agent)
-    results = RESULTS_DIR / f"{run_id[:10]}-{args.agent}-{config}-{args.effort}.jsonl"
-    log_dir = LOGS_DIR / f"{run_id}-{args.agent}-{config}"
+    label = "-".join(filter(None, [args.agent, args.provider, config.replace("/", "-")]))
+    results = RESULTS_DIR / f"{run_id[:10]}-{label}-{args.effort}.jsonl"
+    log_dir = LOGS_DIR / f"{run_id}-{label}"
     log_dir.mkdir(parents=True, exist_ok=True)
 
     records = []
@@ -551,7 +945,7 @@ def main():
                    if r["run_id"] == run_id]
     done = {r["task"] for r in records}
     todo = [t for t in tasks if t["id"] not in done]
-    print(f"Running {len(todo)} task(s) with {version} (plan {args.plan_model}, build {args.build_model}, "
+    print(f"Running {len(todo)} task(s) with {version}" + (f" via {args.provider}" if args.provider else "") + f" (plan {args.plan_model}, build {args.build_model}, "
           f"verify {args.verify_model}, effort {args.effort}) on {args.ref} ({sha[:7]}); run {run_id}"
           + (f", {len(done)} already done" if done else "") + f"; logs in {log_dir}")
 

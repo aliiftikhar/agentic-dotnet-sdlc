@@ -127,15 +127,23 @@ Check as you go, not only at the end: when you finish a task that changes code i
 scripts/eval-run.sh --check                        # tasks still valid against main (no agent)
 scripts/eval-run.sh --agent claude --tasks smoke   # the smoke set (evals/sets/smoke.txt)
 scripts/eval-run.sh --agent codex                  # all tasks
+scripts/eval-run.sh --agent copilot --model <model> --tasks smoke   # GitHub Copilot CLI
+scripts/eval-run.sh --agent claude --provider openrouter --model <vendor>/<model> --tasks smoke   # Claude Code with a model through OpenRouter
 scripts/eval-run.sh --agent claude --model <model> --effort high --tasks smoke   # another model or effort
 scripts/eval-run.sh --agent claude --plan-model <model> --build-model <model> --verify-model <model> --tasks smoke   # a model per step
 ```
 
 - **Smoke set** (`evals/sets/smoke.txt`, about 5 tasks covering each kind and size): run it after each harness change. Run all tasks only for an occasional baseline or after a big change. `--tasks` also takes task ids, comma-separated.
-- Only the repo owner starts a run: it uses their Claude and Codex plans. Suggest one after a change to `AGENTS.md`, skills, hooks, `.agents/agents/` or the check scripts, and when `--check` fails after a change to code a task uses.
+- Only the repo owner starts a run: it uses their Claude, Codex and GitHub Copilot plans (Copilot spends AI credits) and their OpenRouter credits. Suggest one after a change to `AGENTS.md`, skills, hooks, `.agents/agents/` or the check scripts, and when `--check` fails after a change to code a task uses.
 - Defaults (model per agent, effort `medium`) are set at the top of `scripts/eval_run.py`. `--plan-model`, `--build-model` and `--verify-model` set one step's model (the runner sets the verifier's model in the snapshot only). Compare runs only when the step models and effort all match. Results go to `evals/results/<date>-<agent>-<config>-<effort>.jsonl` (committed; `<config>` is the model, or `<plan>-<build>-<verify>`); the summary compares the run with the previous one with the same configuration.
+- **Secrets:** each snapshot gets `eval-placeholder` in place of secret values in `appsettings*.json` and any key-shaped string, and leaves out the files in `EXCLUDED_FILES`, before any agent starts, so models under test never see committed keys (threat model T6).
+- **Send-backs and cost:** after each task the runner reads the agent's own session files and adds `verifier_runs`, `verifier_fail_verdicts`, `verifier_no_verdict`, `mutation_runs` and `mutation_fails` (outside the verifier) to the result line, plus `cost_usd_api`, the API-equivalent cost (Claude Code's own total; for Codex, its tokens including subagents × `scripts/model-prices.json`; for Copilot, the AI credits in its session events at $0.01 each; through OpenRouter, what the key was billed during the task). `null` means the session files weren't found or the model has no price.
+- **Copilot CLI** (`--agent copilot`) gets the same command allow list as Claude (each script named, because Copilot matches commands by name) with `git push` denied. It loads `AGENTS.md`, the skills in `.agents/skills` and the verifier from `.claude/agents/verifier.md`. Like Codex, it doesn't run the repo's hooks.
+- **OpenRouter** (`--agent claude --provider openrouter --model <id>`) runs Claude Code against OpenRouter's Claude-style API, for models sold elsewhere. The key comes from `$OPENROUTER_API_KEY` (set by the owner, with a credit limit). Claude Code uses its own config folder, `~/.claude-openrouter`, so the owner's Claude sign-in is never sent to OpenRouter, and every model alias, the verifier's included, points at the model under test.
+- **Comparing models:** `scripts/eval-report.sh <results files>` writes `evals/results/report/model-comparison.md` with a table and SVG charts (passes, cost and minutes per task, send-backs, cost against passes), one row per file, from each file's latest run.
 - A usage limit or an unreachable API stops the run (exit 75) without recording that task; rerun with the printed `--run-id` to continue. Never delete result lines by hand.
 - Never edit `evals/tasks/` or results to make a run pass, and never read `evals/` while working on a normal change. If a task no longer fits the code, fix or replace it in its own change.
+- **Brief drift:** each task's `hidden_tests_sha` holds the git blob hash of each hidden test file when its request was last checked against it. `--check` fails a task whose hidden tests have changed since. Re-read the request against the new tests, update it so it states everything they check, then set the hash with `git rev-parse HEAD:<hidden test file>`, in its own change.
 
 ### Cost report
 

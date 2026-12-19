@@ -389,6 +389,26 @@ class CostReportTests(unittest.TestCase):
         self.assertEqual(rows[("Policy review", "gpt-test")][6], "10")
         self.assertEqual(rows[("Verify", "gpt-test")][6], "20")       # an explorer the verifier started
 
+    def test_codex_0173_verifier_found_by_agent_path(self):
+        self.logs.codex_session("p1", "feat/a", [
+            {"type": "turn_context", "payload": {"model": "gpt-test"}},
+            codex_user("$openspec-apply-change add-a", time="2026-11-20T10:00:00Z"),
+        ], id="parent")
+        self.logs.codex_session("v1", "feat/a", [
+            {"type": "turn_context", "payload": {"model": "gpt-test"}},
+            codex_tokens(300, 0, 30, time="2026-11-20T10:05:00Z"),
+        ], id="verifier1", parent_thread_id="parent", agent_role=None, agent_path="/root/verifier_final",
+            timestamp="2026-11-20T10:04:00Z")
+        _, _, _, rows = self.logs.report()
+        self.assertEqual(rows[("Verify", "gpt-test")][6], "30")
+
+    def test_is_codex_verifier(self):
+        for meta, expected in (({"agent_role": "verifier"}, True), ({"agent_path": "/root/verifier"}, True),
+                               ({"agent_role": None, "agent_path": "/root/Verifier_final"}, True),
+                               ({"agent_path": "/root/explorer"}, False), ({"agent_path": "/verifier/worker"}, False),
+                               ({}, False)):
+            self.assertEqual(cost_report.is_codex_verifier(meta), expected, meta)
+
     def test_nested_claude_subagent_counted_with_its_parents_step(self):
         self.logs.session("s1", [
             response("m1", "feat/a", tools=[skill("opsx:apply", "add-a")]),

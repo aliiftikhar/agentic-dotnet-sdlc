@@ -4,6 +4,7 @@ kind: remove
 size: small
 setup: remove-usecase GetOrder
 hidden_tests: [Shop.Api.UnitTests/UseCases/GetOrder/GetOrderHandlerTests.cs]
+hidden_tests_sha: [c4a2e6f8b1d3957e0a2c4b6d8f1e3a5c7b9d0e2f]
 ---
 Customers need to see one of their orders.
 

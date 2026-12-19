@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1762" height="1931" viewBox="0 0 1762 1931" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1762" height="1953" viewBox="0 0 1762 1953" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <rect width="100%" height="100%" fill="#ffffff"/>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker><marker id="arrow-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8250df"/></marker><marker id="arrow-skip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6e7781"/></marker><marker id="arrow-eval" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker><marker id="arrow-local" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker><marker id="arrow-agent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker></defs>
 <text x="24" y="46" font-size="22" font-weight="600" fill="#1f2328">Agentic SDLC map</text>
@@ -419,14 +419,15 @@
 <text x="525.0" y="1708" font-size="12" fill="#6e7781" text-anchor="middle">&quot;no-spec&quot; github label skips [2. Plan] step.</text>
 <path d="M821.0,1668 V1690 H1317.0 V1669" fill="none" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-skip)"/>
 <text x="1069.0" y="1708" font-size="12" fill="#6e7781" text-anchor="middle">&quot;no-spec&quot; github label skips [4. Check] step.</text>
-<rect x="168" y="1774" width="1298" height="133" rx="8" fill="#f0fff4" stroke="#1a7f37" stroke-width="1.5"/>
+<rect x="168" y="1774" width="1298" height="155" rx="8" fill="#f0fff4" stroke="#1a7f37" stroke-width="1.5"/>
 <text x="184" y="1796" font-size="14" font-weight="600" fill="#1a7f37">↻ Harness evals: when AGENTS.md, skills, hooks, agents or check scripts change</text>
 <text x="190" y="1822" font-size="12.5" fill="#1f2328">1. Owner runs scripts/eval-run.sh: the smoke set (~5 tasks), or all tasks for a baseline</text>
 <text x="190" y="1844" font-size="12.5" fill="#1f2328">2. Real tasks from the repo (remove, replay, bugfix) go through stages 1 to 6 in a throwaway copy</text>
 <text x="190" y="1866" font-size="12.5" fill="#1f2328">3. Scored on 6 checks: committed, unit, spec, mutation, format, hidden answer-key tests</text>
 <text x="190" y="1888" font-size="12.5" fill="#1f2328">4. Compared with the last run at the same agent, model and effort: keep or revert the change</text>
-<path d="M1613.0,1668 V1840.5 H1469" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
-<text x="1605.0" y="1753.25" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="end">harness change merged</text>
-<path d="M166,1840.5 H112 V982.0 H125" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
-<text x="104" y="1411.25" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle" transform="rotate(-90 104 1411.25)">results shape the Rules</text>
+<text x="190" y="1910" font-size="12.5" fill="#1f2328">5. scripts/eval-report.sh compares models: passes, cost, time, verifier send-backs, mutation failures</text>
+<path d="M1613.0,1668 V1851.5 H1469" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
+<text x="1605.0" y="1758.75" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="end">harness change merged</text>
+<path d="M166,1851.5 H112 V982.0 H125" fill="none" stroke="#1a7f37" stroke-width="2" marker-end="url(#arrow-eval)"/>
+<text x="104" y="1416.75" font-size="12.5" font-weight="600" fill="#1a7f37" text-anchor="middle" transform="rotate(-90 104 1416.75)">results shape the Rules</text>
 </svg>
