@@ -1,0 +1,17 @@
+{
+  "name": "agentic-dotnet-sdlc",
+  "owner": {
+    "name": "aliiftikhar"
+  },
+  "metadata": {
+    "description": "An agentic software development lifecycle for .NET repositories: specs, checks, a verifier, AI review and agent runs."
+  },
+  "plugins": [
+    {
+      "name": "agentic-sdlc",
+      "source": "./plugin",
+      "description": "Sets up (or updates) the agentic .NET SDLC kit in a new or existing repository: asks which spec tool and modules you want, installs them, fills in your project names and opens the setup PR.",
+      "category": "development"
+    }
+  ]
+}

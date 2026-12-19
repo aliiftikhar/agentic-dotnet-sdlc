@@ -1,6 +1,6 @@
 name: Spec check
 
-# Code changes need an OpenSpec change, and every changed file must be named in its design or tasks (see AGENTS.md).
+# Code changes need a change folder with a plan, and every changed file must be named in it (see "Specs and Workflows" in AGENTS.md).
 # Add the `no-spec` label to skip it.
 on:
   pull_request:

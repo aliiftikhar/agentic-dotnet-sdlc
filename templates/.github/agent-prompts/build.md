@@ -12,24 +12,36 @@ Follow the flow in AGENTS.md from apply onwards, exactly as in a local session:
    `gh pr create --draft --base main --head {{BUILD_BRANCH}} --title "<issue title> (#{{ISSUE}})" --body-file <file>`,
    with "Closes #{{ISSUE}}", "Plan: #{{PR}}", "Made with: Claude Code (CI agent run)" and one line: the build
    is running and the PR stays a draft until it passes its checks. Push after each step below.
+<!-- kit:if openspec -->
 1. Implement the change with the `openspec-apply-change` skill, task by task, with the tests AGENTS.md
-   asks for. Build and run the tests (see "Build, Test, Verify"). After each task that changes code the
-   mutation check covers, run `scripts/mutation-check.sh <that task's files>` and fix its survivors before
-   the next task; commit and push each task as you finish it.
+<!-- kit:else -->
+1. Implement the change with the `change-apply` skill, task by task, with the tests AGENTS.md
+<!-- kit:end -->
+   asks for. Build and run the tests (see "Build, Test, Verify"). Commit and push each task as you finish it.
+<!-- kit:if mutation -->
+   After each task that changes code the mutation check covers, run
+   `scripts/mutation-check.sh <that task's files>` and fix its survivors before the next task.
+<!-- kit:end -->
+<!-- kit:if ui -->
 2. For UI changes: commit the code, then take screenshots with `scripts/ui-screenshots.sh` and commit
    them, as AGENTS.md "UI changes" says. CI has no saved session, so signed-in pages show the guest view:
    take guest screenshots where they show the change, else write `screenshots.md` with a reason. The verifier
    compares them with the mock-ups, so they come first.
+<!-- kit:end -->
 3. Run the `verifier` subagent; fix what it finds until it passes. If a fix changes UI files, take the
    screenshots again.
 4. Run the `policy-review` skill on the change and the diff; fix or list its findings.
+<!-- kit:if openspec -->
 5. Archive the change with the `openspec-archive-change` skill.
+<!-- kit:else -->
+5. There is no archive step: the change folder stays in `changes/{{CHANGE}}/`.
+<!-- kit:end -->
 6. Record the cost (see the rules, step "Build"), then `scripts/cost-report.sh {{CHANGE}}` and commit
    `ci-usage.jsonl` and `cost.md`. Push `{{BUILD_BRANCH}}`.
 7. Fill in the draft PR's description: `gh pr edit <number> --body-file <file>`, with the PR template
    filled in, "Closes #{{ISSUE}}", "Plan: #{{PR}}", "Made with: Claude Code (CI agent run)", and the cost table.
 8. Mark it ready: `gh pr ready <number>`. The spec and mutation checks run first and block it if they
-   fail: fix what they report (for example, name every changed file in `tasks.md`), push, and try again.
+   fail: fix what they report (for example, name every changed file in the plan), push, and try again.
    Don't comment `@codex review`: the workflow asks Codex from the owner's account once the PR is ready.
 
 If you can't finish (failing tests you can't fix, a question the plan doesn't answer, a check that

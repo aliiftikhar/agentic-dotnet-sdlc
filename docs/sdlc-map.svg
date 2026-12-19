@@ -146,7 +146,11 @@
 <text x="422" y="764" font-size="12.5" fill="#1f2328">proposal.md, specs/, design.md,</text>
 <text x="422" y="781" font-size="12.5" fill="#1f2328">tasks.md</text>
 <circle cx="413" cy="799" r="2.2" fill="#59636e"/>
-<text x="422" y="803" font-size="12.5" fill="#1f2328">UI: mockups/ (desktop + phone)</text>
+<text x="422" y="803" font-size="12.5" fill="#1f2328">Or, with no spec tool:</text>
+<text x="422" y="820" font-size="12.5" fill="#1f2328">changes/&lt;name&gt;/plan.md</text>
+<text x="422" y="837" font-size="12.5" fill="#1f2328">(/change-plan)</text>
+<circle cx="413" cy="855" r="2.2" fill="#59636e"/>
+<text x="422" y="859" font-size="12.5" fill="#1f2328">UI: mockups/ (desktop + phone)</text>
 <rect x="672" y="724" width="250" height="180" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="685" cy="743" r="2.2" fill="#59636e"/>
 <text x="694" y="747" font-size="12.5" fill="#1f2328">Code and tests</text>
@@ -193,7 +197,8 @@
 <rect x="128" y="914" width="250" height="136" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="141" cy="933" r="2.2" fill="#59636e"/>
 <text x="150" y="937" font-size="12.5" fill="#1f2328">AGENTS.md: every change goes</text>
-<text x="150" y="954" font-size="12.5" fill="#1f2328">through OpenSpec</text>
+<text x="150" y="954" font-size="12.5" fill="#1f2328">through the spec tool chosen at install</text>
+<text x="150" y="971" font-size="12.5" fill="#1f2328">(OpenSpec, or a plan.md)</text>
 <rect x="400" y="914" width="250" height="136" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <circle cx="413" cy="933" r="2.2" fill="#59636e"/>
 <text x="422" y="937" font-size="12.5" fill="#1f2328">openspec/config.yaml</text>

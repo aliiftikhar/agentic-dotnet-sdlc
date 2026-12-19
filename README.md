@@ -4,6 +4,18 @@ A starter kit for running an **agentic software development lifecycle** in a .NE
 
 Everything here has been used on a real production .NET SaaS before being added. The kit grows one tested step at a time.
 
+## Get started
+
+In Claude Code (2.1.275 or later), install the setup skill:
+
+```
+/plugin install agentic-sdlc --marketplace aliiftikhar/agentic-dotnet-sdlc
+```
+
+For Codex or another agent that reads Agent Skills: `npx skills add aliiftikhar/agentic-dotnet-sdlc --skill agentic-sdlc-setup`.
+
+Then, in your repository (new or existing), ask: *"Set up the agentic SDLC kit in this repo."* The agent looks at your solution, asks which spec tool (OpenSpec, or none) and modules you want, installs them, fills in your project names, runs every check and opens the setup PR. Ask it to *"update the agentic SDLC kit"* later to get a newer version without losing your edits. See **[docs/install.md](docs/install.md)** for the options, the installer and updates.
+
 ## The loop
 
 ```
@@ -50,7 +62,7 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 
 | Path | What it is |
 |------|------------|
-| `templates/AGENTS.md` ("Specs and Workflows") | Every change goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec): propose, owner approval, apply, policy review, archive; `no-spec` for changes the owner exempts |
+| `templates/AGENTS.md` ("Specs and Workflows") | Every change goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec): propose, owner approval, apply, policy review, archive; `no-spec` for changes the owner exempts (since v4, a plain `plan.md` is the other choice) |
 | `templates/openspec/config.yaml` | Project context and rules OpenSpec adds to every proposal, design and task list |
 | `templates/.agents/skills/` | Skills for Codex and Claude Code: `policy-review` (security and personal data), `create-usecase`, `model-change`, `handler-tests` |
 | `templates/.claude/skills/` | Symlinks to the same skills, so Claude Code reads them too |
@@ -122,18 +134,29 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | `templates/scripts/migration-check.sh` | Handles EF Core 11, which also writes the migration id in the class name and the snapshot |
 | `docs/evals.md` | Comparing models: setup, what each agent loads, how cost is worked out, and lessons |
 
-## Using it today
+### v4: install with a skill, choose your options
 
-1. Copy `templates/` into the root of your repository (put `tests/` files into your unit test project).
-2. Replace the `<placeholders>` with your project names and commands, and **run every build, test and check** to make sure it works.
-3. Copy `project-AGENTS.md` into each project folder as `AGENTS.md`, with a `CLAUDE.md` next to it.
-4. Set up the AI reviewer (`docs/codex-review.md`), the checks (`docs/enforced-checks.md`), OpenSpec (`docs/spec-driven.md`), verification and guards (`docs/verification.md`), harness evals (`docs/evals.md`), models per step (`docs/model-per-step.md`), the cost report (`docs/cost-report.md`) and, if you want agents to work from labelled issues, agent runs (`docs/agent-runs.md`).
-5. Put the setup itself through the loop as your first PR.
+| Path | What it is |
+|------|------------|
+| `.claude-plugin/marketplace.json`, `plugin/` | The repo is a Claude Code plugin marketplace with one plugin, `agentic-sdlc`, holding the **setup skill** (`plugin/skills/agentic-sdlc-setup/`); the same skill installs into Codex and other agents with `npx skills add` |
+| `tools/install.py`, `kit.json`, `tools/tests/` | **Installer:** copies `templates/` for the options you choose (spec tool, agents, modules), replaces placeholders, never overwrites your files, and records everything in `.agentic-sdlc.json` so `--update` can merge a newer kit with your edits three ways |
+| `templates/scripts/change-layout.sh` | Where change folders live for the chosen spec tool; the spec check, UI scripts, failing-test hook, cost report and eval runner all read it |
+| `templates/.agents/skills/change-plan/`, `change-apply/` | **No spec tool:** plan a change in `changes/<name>/plan.md` and apply it, checked by the same spec check and verifier |
+| `docs/install.md` | Quick start, the options, the installer, updates, and how templates mark lines per option |
+
+## Using it
+
+Install with the setup skill (see [Get started](#get-started)), or run `tools/install.py` yourself ([docs/install.md](docs/install.md)). Either way:
+
+1. **Run every build, test and check** on the setup branch before trusting it.
+2. Do the owner-only setup for your options: the AI reviewer (`docs/codex-review.md`), labels and guards (`docs/enforced-checks.md`, `docs/verification.md`), OpenSpec (`docs/spec-driven.md`), harness evals (`docs/evals.md`), models per step (`docs/model-per-step.md`), the cost report (`docs/cost-report.md`) and agent runs (`docs/agent-runs.md`). The setup PR lists the ones you need.
+3. Put the setup itself through the loop as your first PR, with the `no-spec` and `protected-ok` labels.
 
 ## Roadmap
 
+- More spec tools to choose from at install, starting with [GitHub Spec Kit](https://github.com/github/spec-kit)
 - Auto-merge for low-risk PRs, once written risk rules and a track record exist
-- Install with an agent skill instead of copying files, a reusable CI workflow, and a NuGet package for the architecture checks
+- A reusable CI workflow, and a NuGet package for the architecture checks
 
 ## License
 

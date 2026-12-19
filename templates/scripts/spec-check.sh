@@ -1,10 +1,10 @@
 #!/bin/bash
 # Spec check for this branch (compared with origin/main). See "Specs and Workflows" in AGENTS.md.
-# 1. Code changes must come with an OpenSpec change folder changed on the same branch, either active
-#    (openspec/changes/<name>/) or archived (openspec/changes/archive/<date>-<name>/), holding
-#    proposal.md, design.md, tasks.md and at least one specs/<capability>/spec.md, and a verification.md
-#    from the verifier agent with a passing verdict.
-# 2. Plan matches diff: every changed file must be named in design.md/tasks.md.
+# Where change folders live and what they hold comes from scripts/change-layout.sh.
+# 1. Code changes must come with a change folder changed on the same branch, active ($CHANGES_DIR/<name>/)
+#    or archived ($ARCHIVE_DIR/<date>-<name>/), holding $REQUIRED_DOCS (with OpenSpec, also at least
+#    one specs/<capability>/spec.md), and a verification.md from the verifier agent with a passing verdict.
+# 2. Plan matches diff: every changed file must be named in $PLAN_DOCS.
 #    Files named there but not changed are listed as a warning.
 # 3. Bug fixes (branches named fix/): each change folder has a failing-test.md. Its Commit: is on the
 #    branch, comes before any production code change, changed only tests and the change folder, and the
@@ -18,13 +18,18 @@
 
 # --- Configure for your repository -------------------------------------------------
 # UI files (shell patterns) that need a mock-up and screenshots, and paths inside them to skip.
+# kit:if ui
 UI_FILES='<SharedUiProject>/*.razor <SharedUiProject>/*.css <WebProject>/*.razor <WebProject>/*.css'
+# kit:else
+UI_FILES=''   # no UI mock-up and screenshot checks installed
+# kit:end
 UI_SKIP='*/wwwroot/lib/* */wwwroot/bootstrap/*'
 # -----------------------------------------------------------------------------------
 
 set -u
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
+. scripts/change-layout.sh
 
 base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null)
 if [ -z "$base" ]; then
@@ -34,16 +39,18 @@ fi
 
 changed=$( { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } | sort -u )
 
-# OpenSpec's own files and the change artifacts don't need to be planned.
-is_openspec_file() {
-  case "$1" in
-    openspec/*|.claude/commands/opsx/*|.claude/skills/openspec-*|.agents/skills/openspec-*|.agents/skills/.openspec-target) return 0 ;;
-    *) return 1 ;;
-  esac
+# The spec tool's own files and the change folders don't need to be planned.
+set -f; tool_files=($TOOL_FILES); set +f
+is_tool_file() {
+  local pattern
+  for pattern in "${tool_files[@]}"; do
+    case "$1" in $pattern) return 0 ;; esac
+  done
+  return 1
 }
 
 code_changes=$(while read -r file; do
-  [ -n "$file" ] && ! is_openspec_file "$file" && echo "$file"
+  [ -n "$file" ] && ! is_tool_file "$file" && echo "$file"
 done <<<"$changed")
 
 if [ -z "$code_changes" ]; then
@@ -51,12 +58,13 @@ if [ -z "$code_changes" ]; then
   exit 0
 fi
 
-change_dirs=$( { grep -E '^openspec/changes/' <<<"$changed" | grep -v '^openspec/changes/archive/' | grep -oE '^openspec/changes/[^/]+/'
-  grep -oE '^openspec/changes/archive/[^/]+/' <<<"$changed"; } | sort -u )
+change_dirs=$( { grep -E "^$CHANGES_DIR/[^/]+/" <<<"$changed" | { if [ -n "$ARCHIVE_DIR" ]; then grep -v "^$ARCHIVE_DIR/"; else cat; fi; } \
+    | grep -oE "^$CHANGES_DIR/[^/]+/"
+  [ -n "$ARCHIVE_DIR" ] && grep -oE "^$ARCHIVE_DIR/[^/]+/" <<<"$changed"; } | sort -u )
 
 if [ -z "$change_dirs" ]; then
-  echo "Spec check failed: this branch changes code but has no OpenSpec change." >&2
-  echo "Run the OpenSpec propose step and commit its artifacts on this branch, or ask the repo owner to add the no-spec label." >&2
+  echo "Spec check failed: this branch changes code but has no change folder in $CHANGES_DIR/." >&2
+  echo "Plan the change with $PLAN_STEP and commit it on this branch, or ask the repo owner to add the no-spec label." >&2
   exit 1
 fi
 
@@ -64,13 +72,13 @@ failed=0
 plan_files=""
 
 for dir in $change_dirs; do
-  for doc in proposal.md design.md tasks.md; do
+  for doc in $REQUIRED_DOCS; do
     if [ ! -f "$dir$doc" ]; then
       echo "Spec check failed: $dir$doc is missing." >&2
       failed=1
     fi
   done
-  if [ -z "$(find "${dir}specs" -name spec.md 2>/dev/null)" ]; then
+  if [ "$SPECS_REQUIRED" = 1 ] && [ -z "$(find "${dir}specs" -name spec.md 2>/dev/null)" ]; then
     echo "Spec check failed: ${dir}specs/ has no spec.md." >&2
     failed=1
   fi
@@ -81,7 +89,9 @@ for dir in $change_dirs; do
     echo "Spec check failed: ${dir}verification.md has no passing verdict (Verdict: PASS or Verdict: PASS WITH MANUAL CHECKS). Fix the gaps it lists and run the verifier again." >&2
     failed=1
   fi
-  plan_files="$plan_files ${dir}design.md ${dir}tasks.md"
+  for doc in $PLAN_DOCS; do
+    plan_files="$plan_files $dir$doc"
+  done
 done
 
 # File paths named in the plan, e.g. `MyApi/UseCases/GetOrder/GetOrderHandler.cs` or `Program.cs`.
@@ -107,9 +117,9 @@ unplanned=$(while read -r file; do
 done <<<"$code_changes")
 
 if [ -n "$unplanned" ]; then
-  echo "Spec check failed: these changed files are not named in design.md or tasks.md:" >&2
+  echo "Spec check failed: these changed files are not named in $PLAN_DOCS:" >&2
   sed 's/^/  /' <<<"$unplanned" >&2
-  echo "Add them to design.md/tasks.md with the reason, or revert the change." >&2
+  echo "Add them to the plan ($PLAN_DOCS) with the reason, or revert the change." >&2
   failed=1
 fi
 
@@ -122,7 +132,7 @@ is_changed() {
   return 1
 }
 
-not_changed=$(grep -vE '^openspec/|\.md$' <<<"$planned" | while read -r path; do
+not_changed=$(grep -vE "^${CHANGES_DIR%%/*}/|\.md\$" <<<"$planned" | while read -r path; do
   [ -n "$path" ] && ! is_changed "$path" && echo "$path"
 done)
 
@@ -136,6 +146,7 @@ fi
 set -f; ui_files=($UI_FILES); ui_skip=($UI_SKIP); set +f
 is_ui_file() {
   local pattern
+  [ -z "$UI_FILES" ] && return 1
   for pattern in "${ui_skip[@]}"; do
     case "$1" in $pattern) return 1 ;; esac
   done
@@ -239,9 +250,9 @@ if [ -n "$ui_changes" ]; then
         failed=1
       fi
     done
-    # Look under the active path too: after archiving, the file was first added at openspec/changes/<name>/.
+    # Look under the active path too: after archiving, the file was first added at $CHANGES_DIR/<name>/.
     name=$(basename "$dir" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
-    first_mock=$(git log --reverse --format=%H "$main_ref..HEAD" -- "$record" "openspec/changes/$name/mockups.md" | head -1)
+    first_mock=$(git log --reverse --format=%H "$main_ref..HEAD" -- "$record" "$CHANGES_DIR/$name/mockups.md" | head -1)
     if [ -z "$first_mock" ]; then
       echo "Spec check failed: $record isn't committed. Commit the mock-up before the code that changes UI files." >&2
       failed=1
@@ -275,7 +286,7 @@ if [[ "$branch" == fix/* ]]; then
       continue
     fi
     in_commit=$(git diff-tree --no-commit-id --name-only -r "$commit")
-    outside=$(grep -vE '^[^/]+Tests/|^openspec/changes/' <<<"$in_commit")
+    outside=$(grep -vE "^[^/]+Tests/|^$CHANGES_DIR/" <<<"$in_commit")
     if [ -n "$outside" ]; then
       echo "Spec check failed: the failing-test commit $commit also changes files outside the test projects; commit the test on its own, before the fix:" >&2
       sed 's/^/  /' <<<"$outside" >&2
@@ -284,7 +295,7 @@ if [[ "$branch" == fix/* ]]; then
     # Compare from where the failing-test commit left main, not from $base: in CI, HEAD is a merge with
     # the latest main, and main's own newer changes aren't part of this branch.
     commit_base=$(git merge-base "$commit" origin/main 2>/dev/null || git merge-base "$commit" main 2>/dev/null)
-    before=$(git diff --name-only --no-renames "$commit_base" "$commit^" 2>/dev/null | grep -vE '^[^/]+Tests/|^openspec/changes/')
+    before=$(git diff --name-only --no-renames "$commit_base" "$commit^" 2>/dev/null | grep -vE "^[^/]+Tests/|^$CHANGES_DIR/")
     if [ -n "$before" ]; then
       echo "Spec check failed: production code changed before the failing-test commit $commit; the test must come first:" >&2
       sed 's/^/  /' <<<"$before" >&2

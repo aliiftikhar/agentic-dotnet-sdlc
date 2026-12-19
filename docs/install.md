@@ -1,0 +1,96 @@
+# Installing the kit
+
+The kit goes into your repository through a setup skill that an agent runs for you. The skill looks at your code, asks which options you want, runs a deterministic installer, fills in your project names, runs every check and opens the setup as a pull request. It works the same for a brand-new solution and an existing one.
+
+## Quick start
+
+**Claude Code** (2.1.275 or later):
+
+```
+/plugin install agentic-sdlc --marketplace aliiftikhar/agentic-dotnet-sdlc
+```
+
+On older versions, add the marketplace first: `/plugin marketplace add aliiftikhar/agentic-dotnet-sdlc`, then `/plugin install agentic-sdlc@agentic-dotnet-sdlc`.
+
+**Codex, or any agent that reads Agent Skills:**
+
+```bash
+npx skills add aliiftikhar/agentic-dotnet-sdlc --skill agentic-sdlc-setup
+```
+
+Then, in your repository, ask the agent: *"Set up the agentic SDLC kit in this repo."* The skill takes it from there and stops for your answers and before it pushes anything.
+
+**Without an agent:** clone this repository and run the installer yourself (see "The installer" below); then do the tailoring the skill would do, from [`plugin/skills/agentic-sdlc-setup/SKILL.md`](../plugin/skills/agentic-sdlc-setup/SKILL.md).
+
+## What you choose
+
+| Option | Choices | Default |
+|--------|---------|---------|
+| Spec tool | `openspec`: [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposals, specs that build up in `openspec/specs/`, needs Node.js · `none`: one `plan.md` per change in `changes/<name>/`, no extra tool | `openspec` |
+| Agents | `claude` (Claude Code), `codex` (Codex) | both |
+| Modules | `usecase-pattern`, `mutation`, `ui`, `migrations`, `cost-report`, `evals`, `agent-runs` | all |
+
+The core is always installed: `AGENTS.md` and `CLAUDE.md`, git hooks, CI, the format check, the spec check, the verifier agent, the policy review, protected paths and the threat model. Modules add the rest; the skill recommends modules from what it finds (no Razor files, no `ui`; no EF Core, no `migrations`).
+
+`python3 tools/install.py --list` shows every option, module and placeholder for the version you have.
+
+### Without a spec tool
+
+With `--spec none`, the flow is the same as with OpenSpec, minus the tool:
+
+| Step | Claude Code | Codex |
+|------|-------------|-------|
+| Plan | `/change-plan` | `$change-plan` |
+| Apply | `/change-apply` | `$change-apply` |
+| Verify | `verifier` subagent | `verifier` custom agent |
+
+`changes/<name>/plan.md` holds the why, acceptance scenarios (`#### Scenario:`), the design, the files and the tasks. The spec check reads it the way it reads OpenSpec's `design.md` and `tasks.md`; the verifier checks the diff against its scenarios and tasks. There's no archive step and no living spec: the folder stays where it is as the record of the change. Pick it for a small repo, or to try the loop before adding a tool; switching later is one `--update --spec openspec`.
+
+## The installer
+
+`tools/install.py` (Python 3.9+, standard library, and git) copies the kit's `templates/` into your repository for the options you choose:
+
+```bash
+git clone https://github.com/aliiftikhar/agentic-dotnet-sdlc.git /tmp/kit
+cd your-repo
+git switch -c chore/agentic-sdlc-setup
+python3 /tmp/kit/tools/install.py --target . --spec none --agents claude,codex \
+  --modules mutation,migrations,cost-report \
+  --projects Shop.Api --test-project Shop.Tests \
+  --set ApiProject=Shop.Api --set UnitTestProject=Shop.Tests --set TestProject=Shop.Tests
+```
+
+- Files that belong only to modules you didn't choose aren't copied, and lines inside them that do (a hook, a CI step, a section of `AGENTS.md`) are left out.
+- `--set Name=value` replaces `<Name>` everywhere. Placeholders it couldn't fill are listed at the end.
+- `--projects` gives those project folders their own `AGENTS.md` (and a `CLAUDE.md` that imports it).
+- A file you already have is never overwritten: the kit's version is written next to it as `<file>.kit-new` for you (or the skill) to merge.
+- It adds what the modules need to `.gitignore`.
+- It writes `.agentic-sdlc.json`: the kit version and commit, your choices and values, and a hash of every file as the kit wrote it. Commit it.
+- `--dry-run` shows what would change; `--json` prints the report for tools.
+
+## Updating
+
+Ask the agent to *"update the agentic SDLC kit"*, or run the installer from a newer clone with `--update`:
+
+```bash
+python3 /tmp/kit/tools/install.py --target . --update
+```
+
+For each file:
+
+- **you never edited it:** replaced with the new version;
+- **you edited it:** merged three ways (the version the old kit wrote, yours, the new kit's) with `git merge-file`; a clash is left in the file between `<<<<<<< yours` and `>>>>>>> new kit` for you to resolve;
+- **new in this version:** added;
+- **no longer part of your choices:** removed if you never edited it, otherwise listed for you to decide.
+
+The three-way merge needs the old kit's commit, so clone with history (`--filter=blob:none` keeps it small), not `--depth 1`. Add `--spec`, `--agents`, `--modules` or `--set` to `--update` to change your choices: a module you drop takes its files with it, a module you add brings them.
+
+## Writing kit templates
+
+Files in `templates/` are copied as they are, except:
+
+- `kit.json` says which files belong to which option (`files`, first matching rule wins), which modules need others (`requires`), and the placeholders `--set` accepts.
+- Lines between `kit:if <condition>` and `kit:end` (with an optional `kit:else`) are kept only when the condition holds. The markers are comment lines in the file's own syntax: `# kit:if mutation`, `<!-- kit:if openspec -->`, `// kit:if claude` (JSON too; commas left before `}` or `]` are removed). A condition is option names joined with `&` (and), `|` (or) and `!` (not). A marker must be on a line of its own.
+- Scripts that need to know the spec tool read `scripts/change-layout.sh` instead of using markers, so the same script works for both and its tests run from `templates/`.
+
+Run the tests after changing a template: `python3 -m unittest discover tools/tests` (every combination of options must render) and `cd templates && python3 -m unittest discover scripts/tests`.

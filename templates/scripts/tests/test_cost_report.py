@@ -537,5 +537,26 @@ class CiRunTests(unittest.TestCase):
         self.assertEqual(cost_report.codex_sessions("", REPO), [])
 
 
+class ChangeLayoutTests(unittest.TestCase):
+    def test_openspec_folders_without_layout_file(self):
+        with tempfile.TemporaryDirectory() as repo:
+            self.assertEqual(cost_report.change_layout(repo),
+                             {"CHANGES_DIR": "openspec/changes", "ARCHIVE_DIR": "openspec/changes/archive"})
+
+    def test_layout_file_first_assignment_wins(self):
+        with tempfile.TemporaryDirectory() as repo:
+            os.makedirs(os.path.join(repo, "scripts"))
+            with open(os.path.join(repo, "scripts", "change-layout.sh"), "w") as f:
+                f.write("CHANGES_DIR=changes        # comment\nARCHIVE_DIR=\nCHANGES_DIR=other\n")
+            self.assertEqual(cost_report.change_layout(repo), {"CHANGES_DIR": "changes", "ARCHIVE_DIR": ""})
+            os.makedirs(os.path.join(repo, "changes", "add-note"))
+            self.assertEqual(cost_report.known_changes(repo), {"add-note"})
+
+    def test_plan_skills_mark_steps(self):
+        self.assertEqual(cost_report.marker_step("/change-plan"), "Plan")
+        self.assertEqual(cost_report.marker_step("$change-apply"), "Build")
+        self.assertEqual(cost_report.CODEX_MARKER.findall("$change-plan add-note"), [("change-plan", " add-note")])
+
+
 if __name__ == "__main__":
     unittest.main()

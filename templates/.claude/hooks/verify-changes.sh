@@ -13,8 +13,12 @@ BUILD_RULES=(
 # Changed paths matching this run the unit tests (building the test project builds the code it tests)
 TEST_RULE='^(<ApiProject>|<UnitTestProject>)/'
 UNIT_TEST_PROJECT='<UnitTestProject>'
+# kit:if migrations
 # Changed paths matching this run scripts/migration-check.sh (the model, the DbContext, the migrations)
 MIGRATION_RULE='^<ApiProject>/(Models/|Migrations/|.*DbContext\.cs$)'
+# kit:else
+MIGRATION_RULE=''   # no migration check installed
+# kit:end
 # -----------------------------------------------------------------------------------
 
 input=$(cat)
@@ -76,7 +80,7 @@ $output
 
 "
 
-if grep -qE "$MIGRATION_RULE" <<<"$changed"; then
+if [ -n "$MIGRATION_RULE" ] && grep -qE "$MIGRATION_RULE" <<<"$changed"; then
   output=$("$repo/scripts/migration-check.sh" 2>&1) || failures+="$output
 
 "

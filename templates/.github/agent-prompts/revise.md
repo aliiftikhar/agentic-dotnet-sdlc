@@ -8,9 +8,15 @@ You are on `{{PLAN_BRANCH}}`. Plan PR #{{PR}} got feedback: {{TRIGGER}}.
    `gh api repos/{{REPO}}/pulls/{{PR}}/reviews/<id>` and its inline comments
    `gh api repos/{{REPO}}/pulls/{{PR}}/reviews/<id>/comments`. Read the rest of the PR's conversation
    (`gh pr view {{PR}} --comments`) for context.
+<!-- kit:if openspec -->
 2. Update the change with the `openspec-update-change` skill. If you disagree with a point, or it
    conflicts with the issue, don't change the plan for it: explain why in your reply.
 3. `openspec validate {{CHANGE}} --strict` must pass.
+<!-- kit:else -->
+2. Update `changes/{{CHANGE}}/plan.md` with the `change-plan` skill. If you disagree with a point, or it
+   conflicts with the issue, don't change the plan for it: explain why in your reply.
+3. Check the plan is still consistent: scenarios, files and tasks match each other and the issue.
+<!-- kit:end -->
 4. Record the cost (see the rules), commit and push `{{PLAN_BRANCH}}`.
 5. Update the PR body if the summary, open questions, confidence or mock-ups changed
    (`gh pr edit {{PR}} --body-file <file>`).

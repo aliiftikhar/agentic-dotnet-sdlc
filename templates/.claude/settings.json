@@ -8,10 +8,12 @@
       "Bash(git commit -n *)",
       "Bash(git config core.hooksPath*)",
       "Bash(git config --unset core.hooksPath*)",
+// kit:if migrations
       "Bash(dotnet ef *database*)",
       "Bash(dotnet-ef *database*)",
       "Bash(dotnet tool run dotnet-ef *database*)",
       "Edit(/<ApiProject>/Migrations/**)"
+// kit:end
     ],
     "ask": [
       "Edit(/.github/**)",
@@ -49,6 +51,7 @@
             "statusMessage": "Checking the spec and plan match the diff before opening the PR",
             "onFailure": "block"
           },
+// kit:if mutation
           {
             "type": "command",
             "if": "Bash(gh pr create*)",
@@ -57,6 +60,7 @@
             "statusMessage": "Running the mutation check before opening the PR",
             "onFailure": "block"
           },
+// kit:end
           {
             "type": "command",
             "if": "Bash(gh pr ready*)",
@@ -65,6 +69,7 @@
             "statusMessage": "Checking the spec and plan match the diff before marking the PR ready",
             "onFailure": "block"
           },
+// kit:if mutation
           {
             "type": "command",
             "if": "Bash(gh pr ready*)",
@@ -73,6 +78,7 @@
             "statusMessage": "Running the mutation check before marking the PR ready",
             "onFailure": "block"
           }
+// kit:end
         ]
       },
       {

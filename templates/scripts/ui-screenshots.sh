@@ -4,7 +4,7 @@
 #
 #   scripts/ui-screenshots.sh [--guest] [--append] [--wait <ms>] [--height <px>] <change-name> <route>...
 #       Screenshots of each route at 1280 and 390 wide, saved in
-#       openspec/changes/<change-name>/screenshots/, with screenshots.md listing them.
+#       <change folder>/screenshots/, with screenshots.md listing them.
 #       Uses the saved session in .auth/ui-user.json if there is one (signed in), else a guest.
 #       --guest   take the pages as a guest (with .auth/ui-guest.json if saved) even if signed in is possible
 #       --append  keep earlier screenshots and add this run to screenshots.md (e.g. guest + signed in)
@@ -43,6 +43,7 @@ GUEST_SESSION=".auth/ui-guest.json"
 
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
+. scripts/change-layout.sh
 
 usage() {
   sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -151,9 +152,9 @@ fi
 [ $# -ge 2 ] || usage
 change=$1
 shift
-dir="openspec/changes/$change"
+dir="$CHANGES_DIR/$change"
 if [ ! -d "$dir" ]; then
-  echo "No change folder $dir. Give the name of an active OpenSpec change." >&2
+  echo "No change folder $dir. Give the name of an active change." >&2
   exit 1
 fi
 

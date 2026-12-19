@@ -34,6 +34,8 @@ jobs:
       - name: Run unit tests (builds <ApiProject>)
         run: dotnet test ./<UnitTestProject>/<UnitTestProject>.csproj --configuration Release
 
+      # kit:if migrations
       # Migrations come only from `dotnet ef migrations add` (see "Database Migrations" in AGENTS.md)
       - name: Check migrations were made by the EF tool
         run: scripts/migration-check.sh
+      # kit:end
