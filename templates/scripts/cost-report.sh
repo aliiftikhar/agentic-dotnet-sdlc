@@ -1,5 +1,5 @@
 #!/bin/bash
-# Token and cost report for an OpenSpec change, from the local Claude Code and Codex session logs.
+# Token and cost report for a change, from the local Claude Code and Codex session logs.
 #
 #   scripts/cost-report.sh <change-name> [--branch <branch>] [--print]
 #       Writes cost.md in the change folder (active or archived) and prints the table for the PR.

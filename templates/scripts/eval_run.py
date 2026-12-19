@@ -71,8 +71,8 @@ OPENROUTER_KEY_ENV = "OPENROUTER_API_KEY"
 # and its session files stay apart from the owner's.
 OPENROUTER_CONFIG = Path.home() / ".claude-openrouter"
 
-APPROVAL = ("Approved. Apply it and finish the change up to the archive, committing on your branch. "
-            "There is no remote: don't push or open a pull request.")
+APPROVAL = ("Approved. Apply it and finish the change as AGENTS.md describes, up to the step before opening "
+            "a pull request, committing on your branch. There is no remote: don't push or open a pull request.")
 
 # Commands the normal flow needs. Edits are accepted; the repo's deny rules still apply.
 CLAUDE_ALLOWED = [
@@ -771,7 +771,8 @@ def run_task(task, args, run_id, sha, version, log_dir):
 
         first = agent(folder, task["request"], args.plan_model, args.effort, None, max(60, deadline - time.time()))
         log.append(first["raw"])
-        record["stopped_after_propose"] = all(p.startswith("openspec/") for p in changed_paths(folder))
+        plan_root = cost_report.change_layout(folder)["CHANGES_DIR"].split("/")[0] + "/"
+        record["stopped_after_propose"] = all(p.startswith(plan_root) for p in changed_paths(folder))
         turns = [first]
         if first.get("session") and first["code"] != 124:
             second = agent(folder, APPROVAL, args.build_model, args.effort, first["session"], max(60, deadline - time.time()))

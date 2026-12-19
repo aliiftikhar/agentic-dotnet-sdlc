@@ -9,7 +9,7 @@ needs more, and writes key=value lines to GITHUB_OUTPUT:
   kind         start | revise | build | resume | fix (resume: the PR into main is a draft, so the build
                isn't finished; the workflow checks the draft state again when the run starts)
   issue        the issue number
-  change       the OpenSpec change name
+  change       the change name
   build_branch agent/<issue>-<change>
   plan_branch  agent/<issue>-<change>-plan
   pr           the PR the run works on (revise, resume, fix), or the merged plan PR (build)

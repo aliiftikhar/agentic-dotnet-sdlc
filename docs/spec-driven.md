@@ -14,6 +14,8 @@ v1 checks the code. v2 makes the agent agree **what** it is building before it w
 
 ## Setup
 
+The setup skill and `tools/install.py` do steps 2 to 6 for you (see [install.md](install.md)); the steps below are what they do, for a manual setup or a check. To work without a spec tool, choose `--spec none` instead: see "Without a spec tool" in [install.md](install.md).
+
 1. **Install OpenSpec** (Node.js 22.12 or later) and set it up for both agents with the default profile:
    ```bash
    npm install -g @fission-ai/openspec

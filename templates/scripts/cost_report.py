@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Token and cost report for one OpenSpec change, from local agent session logs.
+"""Token and cost report for one change, from local agent session logs.
 
 Reads Claude Code logs (~/.claude/projects/<repo>/) and Codex logs (~/.codex/sessions/), finds the
-work that belongs to the change (by branch, and by the change the OpenSpec step markers name),
+work that belongs to the change (by branch, and by the change the plan and apply step markers name),
 splits it into steps, prices it from scripts/model-prices.json and writes cost.md in the change
 folder. Only model names, token counts, timestamps, branches and step markers are read: no
 conversation text reaches the report. Standard library only. See "Cost report" in AGENTS.md.
@@ -28,13 +28,30 @@ MARKER_STEPS = {
     "apply": "Build", "apply-change": "Build",
     "archive": "Archive", "archive-change": "Archive",
 }
+# Without a spec tool, the change-plan and change-apply skills mark the steps.
+PLAN_SKILL_STEPS = {"change-plan": "Plan", "change-apply": "Build"}
 CI_AGENT = "Claude Code (CI)"
 CI_USAGE = "ci-usage.jsonl"
 TRUNK = {None, "", "HEAD", "main", "master"}
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 CLAUDE_COMMAND = re.compile(r"<command-name>/?([^<]+)</command-name>")
 CLAUDE_ARGS = re.compile(r"<command-args>([^<]*)</command-args>", re.S)
-CODEX_MARKER = re.compile(r"\$(openspec-[a-z-]+|policy-review)\b([^\n]*)")
+CODEX_MARKER = re.compile(r"\$(openspec-[a-z-]+|change-plan|change-apply|policy-review)\b([^\n]*)")
+
+
+def change_layout(repo):
+    """CHANGES_DIR and ARCHIVE_DIR from scripts/change-layout.sh (the first assignment of each);
+    OpenSpec's folders when the file isn't there."""
+    layout = {"CHANGES_DIR": "openspec/changes", "ARCHIVE_DIR": "openspec/changes/archive"}
+    path = Path(repo) / "scripts" / "change-layout.sh"
+    if path.is_file():
+        seen = set()
+        for line in path.read_text().splitlines():
+            match = re.match(r"^(CHANGES_DIR|ARCHIVE_DIR)=(\S*)", line)
+            if match and match.group(1) not in seen:
+                seen.add(match.group(1))
+                layout[match.group(1)] = match.group(2).strip("'\"")
+    return layout
 
 
 def zero():
@@ -48,6 +65,8 @@ def marker_step(skill):
     skill = skill.strip().lstrip("/$")
     if skill == "policy-review":
         return "Policy review"
+    if skill in PLAN_SKILL_STEPS:
+        return PLAN_SKILL_STEPS[skill]
     for prefix in ("opsx:", "openspec-"):
         if skill.startswith(prefix):
             return MARKER_STEPS.get(skill[len(prefix):])
@@ -58,9 +77,12 @@ KNOWN_CHANGES = set()  # names of the repo's changes, active and archived; set b
 
 
 def known_changes(repo):
-    folder = Path(repo) / "openspec" / "changes"
-    names = {p.name for p in folder.glob("*") if p.is_dir() and p.name != "archive"}
-    names |= {re.sub(r"^\d{4}-\d{2}-\d{2}-", "", p.name) for p in (folder / "archive").glob("*") if p.is_dir()}
+    layout = change_layout(repo)
+    folder = Path(repo) / layout["CHANGES_DIR"]
+    archive = Path(repo) / layout["ARCHIVE_DIR"] if layout["ARCHIVE_DIR"] else None
+    names = {p.name for p in folder.glob("*") if p.is_dir() and (archive is None or p != archive)}
+    if archive:
+        names |= {re.sub(r"^\d{4}-\d{2}-\d{2}-", "", p.name) for p in archive.glob("*") if p.is_dir()}
     return names
 
 
@@ -482,10 +504,13 @@ def codex_rows(sessions, change, branch, prices, add, apply_at, archive_at):
 # ---------- report ----------
 
 def change_dir(change):
-    active = REPO / "openspec" / "changes" / change
+    layout = change_layout(REPO)
+    active = REPO / layout["CHANGES_DIR"] / change
     if active.is_dir():
         return active
-    archived = sorted((REPO / "openspec" / "changes" / "archive").glob("*-" + change))
+    if not layout["ARCHIVE_DIR"]:
+        return None
+    archived = sorted((REPO / layout["ARCHIVE_DIR"]).glob("*-" + change))
     return archived[-1] if archived else None
 
 
@@ -628,8 +653,8 @@ def write_ci_usage(folder, lines, run_id):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Token and cost report for an OpenSpec change, from agent session logs.")
-    parser.add_argument("change", help="OpenSpec change name (active or archived)")
+    parser = argparse.ArgumentParser(description="Token and cost report for a change, from agent session logs.")
+    parser.add_argument("change", help="change name (active or archived)")
     parser.add_argument("--branch", help="the change's branch (default: the current branch)")
     parser.add_argument("--print", dest="print_only", action="store_true", help="print the table without writing cost.md")
     parser.add_argument("--record-ci", action="store_true",
@@ -646,7 +671,7 @@ def main(argv=None):
     if args.record_ci:
         folder = change_dir(args.change)
         if folder is None:
-            print(f"No change folder for '{args.change}' in openspec/changes/ or its archive.", file=sys.stderr)
+            print(f"No change folder for '{args.change}' in {change_layout(REPO)['CHANGES_DIR']}/ or its archive.", file=sys.stderr)
             return 1
         logs = args.claude_dir or os.path.expanduser("~/.claude/projects")
         lines = record_ci(logs, REPO, load_prices(), args.step, args.run)
@@ -659,7 +684,7 @@ def main(argv=None):
 
     folder = change_dir(args.change)
     if folder is None and not args.print_only:
-        print(f"No change folder for '{args.change}' in openspec/changes/ or its archive.", file=sys.stderr)
+        print(f"No change folder for '{args.change}' in {change_layout(REPO)['CHANGES_DIR']}/ or its archive.", file=sys.stderr)
         return 1
     branch = args.branch or current_branch()
     if branch in TRUNK:

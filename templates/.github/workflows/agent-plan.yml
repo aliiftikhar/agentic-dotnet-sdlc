@@ -1,9 +1,9 @@
 name: Agent plan
 
-# Issue -> plan PR. See "Agent runs from issues" in AGENTS.md and openspec/specs/agent-runs/spec.md.
+# Issue -> plan PR. See "Agent runs from issues" in AGENTS.md.
 #   start:  an agent user adds the agent:plan label to an issue an agent user opened. Creates
 #           agent/<issue>-<slug> (build branch) and agent/<issue>-<slug>-plan, and Claude opens a PR
-#           plan branch -> build branch with the OpenSpec proposal.
+#           plan branch -> build branch with the plan.
 #   revise: a reviewer with write access comments on, or reviews, an open plan PR. Claude updates the plan.
 # Who may start what is decided by scripts/agent_gate.py, always run from main.
 # Owner setup: secret CLAUDE_CODE_OAUTH_TOKEN, the Claude GitHub App, the agent:plan label;
@@ -107,10 +107,15 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Install the OpenSpec CLI and Chromium for mock-ups
+      - name: Install the tools the plan step uses
         run: |
+          # kit:if openspec
           npm install -g @fission-ai/openspec@1.16.0
+          # kit:end
+          # kit:if ui
           npx --yes playwright@1.64.1 install --with-deps chromium
+          # kit:end
+          true
 
       - name: Write the prompt
         id: prompt
@@ -161,7 +166,7 @@ jobs:
           EXEC: ${{ steps.claude.outputs.execution_file }}
         run: |
           git fetch -q origin "$PLAN_BRANCH" || exit 0
-          if git grep -q "\"run\": \"$GITHUB_RUN_ID\"" "origin/$PLAN_BRANCH" -- 'openspec/changes/*ci-usage.jsonl'; then exit 0; fi
+          if git grep -q "\"run\": \"$GITHUB_RUN_ID\"" "origin/$PLAN_BRANCH" -- '*ci-usage.jsonl'; then exit 0; fi
           cost=$(jq -r '[.[] | select(.type == "result") | .total_cost_usd] | last // empty' "$EXEC" 2>/dev/null)
           [ -n "$cost" ] || exit 0
           target="${PR:-$ISSUE}"

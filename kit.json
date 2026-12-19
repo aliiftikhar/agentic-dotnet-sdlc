@@ -1,0 +1,221 @@
+{
+  "name": "agentic-dotnet-sdlc",
+  "version": "4.0.0",
+  "repository": "https://github.com/aliiftikhar/agentic-dotnet-sdlc",
+  "options": {
+    "spec": {
+      "choices": {
+        "openspec": "OpenSpec: propose, apply, archive, with specs that build up in openspec/specs/",
+        "none": "No spec tool: one plan.md per change in changes/<name>/, checked the same way"
+      },
+      "default": "openspec"
+    },
+    "agents": {
+      "choices": {
+        "claude": "Claude Code: CLAUDE.md, hooks, permission rules, verifier subagent",
+        "codex": "Codex: verifier custom agent (reads AGENTS.md and .agents/skills/ already)"
+      },
+      "default": [
+        "claude",
+        "codex"
+      ]
+    },
+    "modules": {
+      "usecase-pattern": "Architecture tests and skills for a use-case (vertical slice) API: create-usecase, model-change, handler-tests",
+      "mutation": "Mutation check (Stryker.NET) on changed code before every PR",
+      "ui": "UI mock-ups with the proposal and screenshots after the build (Blazor/Razor web UI)",
+      "migrations": "EF Core migrations only from the EF tool, checked in CI",
+      "cost-report": "Token and cost report per change, from local agent session logs",
+      "evals": "Harness evals: replay real tasks through the loop and score them",
+      "agent-runs": "Agent runs from labelled GitHub issues (plan PR, build PR, fix runs) with claude-code-action"
+    },
+    "default_modules": [
+      "usecase-pattern",
+      "mutation",
+      "ui",
+      "migrations",
+      "cost-report",
+      "evals",
+      "agent-runs"
+    ],
+    "requires": {
+      "agent-runs": [
+        "claude",
+        "cost-report"
+      ]
+    }
+  },
+  "gitignore": {
+    "always": [
+      "__pycache__/"
+    ],
+    "ui": [
+      ".auth/"
+    ],
+    "evals": [
+      "evals/results/logs/"
+    ]
+  },
+  "per_project": {
+    "AGENTS.md": "project-AGENTS.md",
+    "CLAUDE.md": {
+      "when": "claude",
+      "content": "@AGENTS.md\n"
+    }
+  },
+  "files": [
+    {
+      "path": "project-AGENTS.md",
+      "install": false
+    },
+    {
+      "path": ".claude/hooks/mutation-check-before-pr.sh",
+      "when": "claude & mutation"
+    },
+    {
+      "path": ".claude/skills/create-usecase",
+      "when": "claude & usecase-pattern"
+    },
+    {
+      "path": ".claude/skills/model-change",
+      "when": "claude & usecase-pattern"
+    },
+    {
+      "path": ".claude/skills/handler-tests",
+      "when": "claude & usecase-pattern"
+    },
+    {
+      "path": ".claude/skills/change-plan",
+      "when": "claude & none"
+    },
+    {
+      "path": ".claude/skills/change-apply",
+      "when": "claude & none"
+    },
+    {
+      "path": ".agents/skills/create-usecase/**",
+      "when": "usecase-pattern"
+    },
+    {
+      "path": ".agents/skills/model-change/**",
+      "when": "usecase-pattern"
+    },
+    {
+      "path": ".agents/skills/handler-tests/**",
+      "when": "usecase-pattern"
+    },
+    {
+      "path": ".agents/skills/change-plan/**",
+      "when": "none"
+    },
+    {
+      "path": ".agents/skills/change-apply/**",
+      "when": "none"
+    },
+    {
+      "path": "openspec/**",
+      "when": "openspec"
+    },
+    {
+      "path": "tests/ArchitectureTests.cs",
+      "when": "usecase-pattern",
+      "dest": "{test_project}/Architecture/ArchitectureTests.cs"
+    },
+    {
+      "path": "tests/stryker-config.json",
+      "when": "mutation",
+      "dest": "{test_project}/stryker-config.json"
+    },
+    {
+      "path": ".config/dotnet-tools.json",
+      "when": "mutation | migrations"
+    },
+    {
+      "path": "scripts/mutation-check.sh",
+      "when": "mutation"
+    },
+    {
+      "path": "scripts/ui-*",
+      "when": "ui"
+    },
+    {
+      "path": "scripts/migration-check.sh",
+      "when": "migrations"
+    },
+    {
+      "path": "scripts/cost-report.sh",
+      "when": "cost-report"
+    },
+    {
+      "path": "scripts/cost_report.py",
+      "when": "cost-report | evals"
+    },
+    {
+      "path": "scripts/model-prices.json",
+      "when": "cost-report | evals"
+    },
+    {
+      "path": "scripts/tests/test_cost_report.py",
+      "when": "cost-report | evals"
+    },
+    {
+      "path": "scripts/eval*",
+      "when": "evals"
+    },
+    {
+      "path": "scripts/tests/test_eval_run.py",
+      "when": "evals"
+    },
+    {
+      "path": "evals/**",
+      "when": "evals"
+    },
+    {
+      "path": "scripts/agent_gate.py",
+      "when": "agent-runs"
+    },
+    {
+      "path": "scripts/tests/test_agent_gate.py",
+      "when": "agent-runs"
+    },
+    {
+      "path": ".github/workflows/agent-*.yml",
+      "when": "agent-runs"
+    },
+    {
+      "path": ".github/agent-prompts/**",
+      "when": "agent-runs"
+    },
+    {
+      "path": "CLAUDE.md",
+      "when": "claude"
+    },
+    {
+      "path": ".claude/**",
+      "when": "claude"
+    },
+    {
+      "path": ".codex/**",
+      "when": "codex"
+    },
+    {
+      "path": "**"
+    }
+  ],
+  "placeholders": {
+    "Solution": "solution file name without .sln/.slnx",
+    "ApiProject": "API project folder",
+    "WebProject": "web (host) project folder",
+    "SharedUiProject": "project holding shared Razor components and CSS",
+    "UiProject": "main UI project folder, for the per-project AGENTS.md list",
+    "AdminProject": "admin app project folder (remove its rules if there is none)",
+    "UnitTestProject": "unit test project folder",
+    "TestProject": "test project folder used in examples (usually the unit test project)",
+    "RootNamespace": "API root namespace",
+    "UnitTestNamespace": "unit test root namespace",
+    "RepositoriesFolder": "folder holding repository classes",
+    "AnyPublicTypeInApiProject": "any public type in the API project, for architecture tests",
+    "YourDbContext": "DbContext class name",
+    "EfCoreVersion": "dotnet-ef tool version matching your EF Core packages"
+  }
+}

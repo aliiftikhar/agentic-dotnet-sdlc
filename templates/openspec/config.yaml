@@ -1,23 +1,31 @@
 schema: spec-driven
 
-# Copy the context and rules below into the config.yaml that `openspec init` creates, then fill in the <placeholders>.
+# Project context and rules OpenSpec adds to every proposal, design and task list. Fill in the <placeholders>.
 # Keep only what an agent can't find by reading the code; conventions belong in AGENTS.md.
 
 context: |
   AGENTS.md (root and per-project) is the source of truth for conventions, build/test commands and git workflow; proposals, designs and tasks follow it.
   Every proposal states whether the change touches personal data, authentication/authorisation, payments or third-party AI providers, and if so what is stored, shown or sent where. Open questions on these go to the repo owner before design.
+  # kit:if migrations
   Model or DbContext changes come with one migration made by `dotnet ef migrations add` (never written or edited by hand, checked by scripts/migration-check.sh); agents never apply migrations. Designs list the model/DbContext changes, the migration, and whether it can lose data.
+  # kit:end
   <Anything else agents must know, e.g. which solution or project not to build.>
 
 rules:
   proposal:
+    # kit:if ui
     - "A change that will touch UI files (see UI_FILES in scripts/spec-check.sh) comes with a mock-up from scripts/ui-mockups.sh (made-up data only), shown to the owner with the proposal and committed with it before any code; or mockups.md with Mock-up: none and a Reason: (see 'UI changes' in AGENTS.md)"
+    # kit:end
   design:
     - Reuse the existing structure (use cases, repositories, endpoints) described in AGENTS.md
     - Choose the simplest change that meets the spec, with no speculative abstractions or persistence
   tasks:
     - Name every file to be changed by its path, because scripts/spec-check.sh checks them against the diff
     - List the tests added or changed; a new or changed handler needs handler unit tests
+    # kit:if mutation
     - Changes in <ApiProject> UseCases/, Services/ or Models/ must pass scripts/mutation-check.sh
+    # kit:end
+    # kit:if ui
     - "A UI change has a task, after the code tasks and before the verifier, that runs scripts/ui-screenshots.sh with the routes showing the change (signed in or guest), including the routes of any mock-up pages so the verifier can compare them, or writes screenshots.md with Screenshots: none and a Reason: (see 'UI changes' in AGENTS.md)"
+    # kit:end
     - "For a bug fix (branch fix/), the first task group writes the reproducing test, confirms it fails because of the bug, commits it on its own before any fix, then records it in failing-test.md (see 'Bug fixes' in AGENTS.md); with no test project for the code, it writes failing-test.md with \"Commit: none\", a reason and reproduce steps"

@@ -3,7 +3,7 @@
 #
 #   scripts/ui-mockups.sh --new <change-name> <mock-up-name>
 #       Copies the starter page (scripts/ui-mockup-template.html: the app's stylesheets and layout
-#       shell with an empty <main>) to openspec/changes/<change-name>/mockups/<mock-up-name>.html.
+#       shell with an empty <main>) to <change folder>/mockups/<mock-up-name>.html.
 #
 #   scripts/ui-mockups.sh <change-name>
 #       Renders every mockups/*.html at 1280 and 390 wide (2000 high) to <name>-desktop.png and
@@ -23,6 +23,7 @@ set -u
 
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
+. scripts/change-layout.sh
 
 usage() {
   sed -n '4,15p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -30,18 +31,14 @@ usage() {
 }
 
 find_change() {
-  if [ -d "openspec/changes/$1" ]; then
-    echo "openspec/changes/$1"
-  else
-    ls -d openspec/changes/archive/*-"$1" 2>/dev/null | tail -1
-  fi
+  change_folder "$1"
 }
 
 if [ "${1:-}" = "--new" ]; then
   [ $# -eq 3 ] || usage
-  dir="openspec/changes/$2"
+  dir="$CHANGES_DIR/$2"
   if [ ! -d "$dir" ]; then
-    echo "No change folder $dir. Give the name of an active OpenSpec change." >&2
+    echo "No change folder $dir. Give the name of an active change." >&2
     exit 1
   fi
   case "$3" in *[!a-z0-9-]*|"") echo "Mock-up names use lowercase letters, digits and hyphens: $3" >&2; exit 1 ;; esac

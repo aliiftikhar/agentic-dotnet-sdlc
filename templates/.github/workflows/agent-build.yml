@@ -1,9 +1,8 @@
 name: Agent build
 
-# Approved plan -> PR into main, and review fixes. See "Agent runs from issues" in AGENTS.md and
-# openspec/specs/agent-runs/spec.md.
+# Approved plan -> PR into main, and review fixes. See "Agent runs from issues" in AGENTS.md.
 #   build: an agent user merges a plan PR (agent/<issue>-<slug>-plan -> agent/<issue>-<slug>). The build
-#          branch is updated from main, then Claude applies, verifies, reviews, archives and opens the PR
+#          branch is updated from main, then Claude applies, verifies, reviews, finishes the change and opens the PR
 #          into main.
 #          The build opens the PR into main as a draft first and marks it ready at the end.
 #   resume: a reviewer with write access comments on, or reviews, an agent PR into main that is still a
@@ -141,12 +140,17 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Install the OpenSpec CLI, lsof and Chromium for screenshots
+      - name: Install the tools the build steps use
         if: steps.merge.outputs.conflict != 'true'
         run: |
+          # kit:if openspec
           npm install -g @fission-ai/openspec@1.16.0
+          # kit:end
+          # kit:if ui
           command -v lsof || (sudo apt-get update && sudo apt-get install -y lsof)
           npx --yes playwright@1.64.1 install --with-deps chromium
+          # kit:end
+          true
 
       - name: Write the prompt
         id: prompt
@@ -382,7 +386,7 @@ jobs:
           EXEC: ${{ steps.claude.outputs.execution_file }}
         run: |
           git fetch -q origin "$BUILD_BRANCH" || exit 0
-          if git grep -q "\"run\": \"$GITHUB_RUN_ID\"" "origin/$BUILD_BRANCH" -- 'openspec/changes/*ci-usage.jsonl'; then exit 0; fi
+          if git grep -q "\"run\": \"$GITHUB_RUN_ID\"" "origin/$BUILD_BRANCH" -- '*ci-usage.jsonl'; then exit 0; fi
           cost=$(jq -r '[.[] | select(.type == "result") | .total_cost_usd] | last // empty' "$EXEC" 2>/dev/null)
           [ -n "$cost" ] || exit 0
           target=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BUILD_BRANCH" --base main --json number --jq '.[0].number')
