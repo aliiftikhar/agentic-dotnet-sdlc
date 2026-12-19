@@ -101,7 +101,8 @@
       "Owner runs scripts/eval-run.sh: the smoke set (~5 tasks), or all tasks for a baseline",
       "Real tasks from the repo (remove, replay, bugfix) go through stages 1 to 6 in a throwaway copy",
       "Scored on 6 checks: committed, unit, spec, mutation, format, hidden answer-key tests",
-      "Compared with the last run at the same agent, model and effort: keep or revert the change"
+      "Compared with the last run at the same agent, model and effort: keep or revert the change",
+      "scripts/eval-report.sh compares models: passes, cost, time, verifier send-backs, mutation failures"
     ],
     "label_in": "harness change merged",
     "label_out": "results shape the Rules"

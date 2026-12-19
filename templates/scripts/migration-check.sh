@@ -120,12 +120,14 @@ fi
 new_cs=$(ls "$dir"/*_"$name".cs 2>/dev/null | grep -v '\.Designer\.cs$' | head -1)
 new_id=$(basename "$new_cs" .cs)
 
-# Compare without byte-order marks or carriage returns; the Designer differs only by the migration id.
-clean() { sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$1"; }
+# Compare without byte-order marks or carriage returns, and with the regenerated migration's id (its
+# timestamp) in place of the original's: EF Core 11 also writes the id in the migration's class name and
+# the snapshot's LastMigrationId.
+clean() { sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' -e "s/$id/$new_id/g" "$1"; }
 failed=""
 diff -q <(clean "$backup/$id.cs") <(clean "$new_cs") >/dev/null ||
   failed+="  $migration\n$(diff <(clean "$backup/$id.cs") <(clean "$new_cs") | head -20)\n"
-diff -q <(clean "$backup/$id.Designer.cs" | sed "s/$id/$new_id/") <(clean "$dir/$new_id.Designer.cs") >/dev/null ||
+diff -q <(clean "$backup/$id.Designer.cs") <(clean "$dir/$new_id.Designer.cs") >/dev/null ||
   failed+="  ${migration%.cs}.Designer.cs\n"
 diff -q <(clean "$backup/$(basename "$snapshot")") <(clean "$snapshot") >/dev/null ||
   failed+="  $snapshot\n"

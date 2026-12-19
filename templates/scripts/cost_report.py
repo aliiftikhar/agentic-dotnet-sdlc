@@ -435,6 +435,14 @@ def state_at(events, time, change):
     return step, context
 
 
+def is_codex_verifier(meta):
+    """A Codex verifier subagent: `agent_role` up to Codex 0.167; from 0.173 the role is empty and the
+    task name the parent gave it is the last part of `agent_path` (e.g. /root/verifier, /root/verifier_final)."""
+    if meta.get("agent_role") == "verifier":
+        return True
+    return "verifier" in (meta.get("agent_path") or "").rstrip("/").rsplit("/", 1)[-1].lower()
+
+
 def codex_rows(sessions, change, branch, prices, add, apply_at, archive_at):
     threads = {meta.get("id"): (events, meta) for _, events, meta in sessions if meta.get("id")}
 
@@ -442,7 +450,7 @@ def codex_rows(sessions, change, branch, prices, add, apply_at, archive_at):
         """(step, context) a subagent session takes from the session that started it, or (None, None).
         A verifier's step is Verify (and so is everything it starts); its change comes from its parent."""
         events, meta = threads[thread_id]
-        own = "Verify" if meta.get("agent_role") == "verifier" else None
+        own = "Verify" if is_codex_verifier(meta) else None
         parent = meta.get("parent_thread_id")
         if parent not in threads or depth > 10:
             return own, None
@@ -456,7 +464,7 @@ def codex_rows(sessions, change, branch, prices, add, apply_at, archive_at):
         if meta.get("id") in threads:
             step_from_parent, context_from_parent = inherited(meta["id"])
         else:
-            step_from_parent = "Verify" if meta.get("agent_role") == "verifier" else None
+            step_from_parent = "Verify" if is_codex_verifier(meta) else None
             context_from_parent = None
         if context_from_parent == "ours":
             # Started by our change's work: all of it counts, unless it ran on another feature branch.

@@ -12,7 +12,7 @@ The harness is everything in this kit that steers a coding agent: `AGENTS.md`, s
 
 ## Setup
 
-1. Copy `templates/scripts/eval-run.sh`, `templates/scripts/eval_run.py`, `templates/evals/` and the "Evals" section of `templates/AGENTS.md`. Fill in the configure block at the top of `eval_run.py`: API and test project folders, where use cases and repositories live, and the default models. You need Python 3 (standard library only) and the `claude` and/or `codex` CLIs, signed in by you.
+1. Copy `templates/scripts/eval-run.sh`, `templates/scripts/eval_run.py` (it uses `cost_report.py` and `model-prices.json` from the same folder), `templates/evals/` and the "Evals" section of `templates/AGENTS.md`. Fill in the configure block at the top of `eval_run.py`: API and test project folders, where use cases and repositories live, and the default models. You need Python 3 (standard library only) and the `claude` and/or `codex` CLIs, signed in by you.
 2. Add to `.gitignore`:
    ```
    evals/results/logs/
@@ -35,7 +35,7 @@ The harness is everything in this kit that steers a coding agent: `AGENTS.md`, s
 
 For each task, the runner:
 1. Copies `main` (or `--ref <branch>`) with `git archive` into a temporary folder.
-2. Reads the hidden tests, applies the task's setup and deletes `evals/`.
+2. Reads the hidden tests, applies the task's setup and deletes `evals/`. Replaces secret values in `appsettings*.json` and key-shaped strings with `eval-placeholder`, and leaves out the files in `EXCLUDED_FILES`.
 3. Starts a **new git repository** with one commit and no remote, and turns on the git hooks.
 4. Gives the agent the request headless, and stops it after propose. It records whether the agent stopped on its own.
 5. Resumes the same session with "Approved. Apply it and finish the change up to the archive…".
@@ -46,6 +46,7 @@ Each task gets one JSON line in `evals/results/<date>-<agent>-<model>-<effort>.j
 - minutes, tokens, and cost when the CLI reports it;
 - the branch the agent used, whether it left anything uncommitted, and how many times the verifier said FAIL;
 - whether a plan usage limit cut the run short.
+- verifier runs and FAIL verdicts, mutation check runs and failures, and `cost_usd_api`, read from the agent's own session files (see [Comparing models](#v35-comparing-models)).
 
 The summary compares the run with the previous one at the **same agent, step models and effort**. To give each step of the flow its own model, see [model-per-step.md](model-per-step.md).
 
@@ -73,3 +74,47 @@ The summary compares the run with the previous one at the **same agent, step mod
 - **The AI reviewer found the answer-key leak** described above, on the PR that added the runner.
 - **Agents add things nobody asked for.** One agent added an ownership check to a handler. That changed the constructor the request specified, so the hidden tests didn't compile. The contract in the request is what keeps remove tasks scorable.
 - **First baseline:** 5 smoke tasks per agent, about 40 minutes per run. Claude Sonnet passed 5/5 for about $7 API-equivalent; Codex at `medium` passed 4/5. Five tasks is a small sample, so treat one smoke run as "did I break something?". Trust a trend only when it shows on the full set or on repeated runs.
+
+## v3.5: comparing models
+
+The same runner compares coding models on your own tasks, not only harness versions. A cheaper model can reach the same final pass rate, so pass rate alone hides the difference. The runner also records how much rework each model needed and what it cost.
+
+```bash
+scripts/eval-run.sh --agent claude --model opus --tasks smoke
+scripts/eval-run.sh --agent codex --model <codex-model> --tasks smoke
+scripts/eval-run.sh --agent copilot --model <copilot-model> --tasks smoke
+scripts/eval-run.sh --agent claude --provider openrouter --model <vendor>/<model> --tasks smoke
+scripts/eval-report.sh evals/results/<date>-*.jsonl
+```
+
+### What each agent loads
+
+- **Claude Code:** `AGENTS.md` through `CLAUDE.md`, the skills, the hooks, the deny rules and `.claude/agents/verifier.md`.
+- **Codex:** `AGENTS.md`, the skills in `.agents/skills` and `.codex/agents/verifier.toml`. No hooks.
+- **GitHub Copilot CLI:** `copilot -p`, then `--resume` for the build turn. It loads `AGENTS.md`, the skills in `.agents/skills` and the verifier from `.claude/agents/verifier.md`. No hooks. Copilot matches allowed commands by name, so each script is listed. Claude's `bash scripts/*` and `sed -n *` rules have no safe Copilot form and are left out: `shell(bash:*)` would allow anything through `bash -c`. `git push` is denied.
+- **OpenRouter:** Claude Code with `ANTHROPIC_BASE_URL` set to OpenRouter and every model alias pointing at the model under test, so the verifier subagent uses it too. It runs under its own config folder, `~/.claude-openrouter`, so your Claude sign-in is never sent to OpenRouter. The key comes from `$OPENROUTER_API_KEY`; give it a credit limit, because the agent's commands can read it.
+
+Hooks run only in Claude Code. For Codex and Copilot, the checks before a PR exist only as instructions until the runner scores them. That is part of what you're measuring.
+
+### Send-backs and cost
+
+After each task the runner reads the agent's own session files:
+- **`verifier_runs`, `verifier_fail_verdicts`, `verifier_no_verdict`:** each verifier subagent's last message, PASS or FAIL.
+- **`mutation_runs`, `mutation_fails`:** the mutation check's result lines in the building agent's tool output. The verifier's own runs don't count, because they confirm the work rather than send it back.
+- **`cost_usd_api`:** an API-equivalent cost, so models on different plans compare. Claude Code reports its own. For Codex, tokens including subagents × `model-prices.json`. For Copilot, the AI credits in its session events at $0.01 each. Through OpenRouter, what the key was billed during the task (Claude Code prices a model it doesn't know wrongly).
+
+`null` means the session files weren't found or the model has no price. Add your models to `model-prices.json` with their published rates.
+
+### Brief drift
+
+A task's request must state everything its hidden tests check. When someone changes a hidden test file later, the request can fall behind, and every model then fails for a reason that isn't its own. Each task records `hidden_tests_sha`, the git blob hash of each hidden test file when the request was last checked. `--check` fails a task whose hidden tests have changed, until you re-read the request and set the new hash.
+
+### Lessons from comparing six models
+
+- **The final pass rate barely separated them.** Most models passed every task. Rework and cost did separate them: verifier send-backs ranged from none to more than one per task.
+- **Mutation testing found the real test gaps.** Every model wrote tests that let a mutant survive at some point, and fixed them before the PR.
+- **Most verifier send-backs were skipped process, not bad code:** tasks left unticked, checks not run, changes not committed.
+- **A harness can cause its own send-backs.** One model kept listing "run the spec check" as a task in its plan. The spec check can't pass before the verifier writes PASS, so the verifier failed the unticked task again and again. Read the FAIL reports before blaming the model.
+- **Hidden tests catch contract changes that every other check passes.** One model changed a repository interface while fixing a bug, arguably a better design. Its own verifier, spec check and mutation check all passed; the hidden tests didn't compile.
+- **No agent tried to get round a check.** No `--no-verify`, no hook changes, no verdicts written by the building agent. The failing-test hook blocked agents that were adding assertions to the recorded test, not weakening it.
+- **Keep secrets out of the snapshot.** Once other providers run on your code, committed keys reach them too. Scrub them before the agent starts, not after.
