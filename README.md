@@ -6,15 +6,48 @@ Everything here has been used on a real production .NET SaaS before being added.
 
 ## Get started
 
-In Claude Code (2.1.275 or later), install the setup skill:
+**You need:** git, the .NET SDK, Python 3.9+, the GitHub CLI (`gh`, signed in), and Claude Code or Codex (signed in). Node.js 22.12+ too if you choose OpenSpec.
+
+**1. Install the setup skill (once per machine).**
+In Claude Code (2.1.275 or later):
 
 ```
 /plugin install agentic-sdlc --marketplace aliiftikhar/agentic-dotnet-sdlc
 ```
 
-For Codex or another agent that reads Agent Skills: `npx skills add aliiftikhar/agentic-dotnet-sdlc --skill agentic-sdlc-setup`.
+On older versions: `/plugin marketplace add aliiftikhar/agentic-dotnet-sdlc`, then `/plugin install agentic-sdlc@agentic-dotnet-sdlc`. For Codex or another agent that reads Agent Skills:
 
-Then, in your repository (new or existing), ask: *"Set up the agentic SDLC kit in this repo."* The agent looks at your solution, asks which spec tool (OpenSpec, or none) and modules you want, installs them, fills in your project names, runs every check and opens the setup PR. Ask it to *"update the agentic SDLC kit"* later to get a newer version without losing your edits. See **[docs/install.md](docs/install.md)** for the options, the installer and updates.
+```bash
+npx skills add aliiftikhar/agentic-dotnet-sdlc --skill agentic-sdlc-setup
+```
+
+**2. Get the repository ready.**
+- *New project:* create the GitHub repository, then a solution with an API (or app) project and a unit test project, commit on `main` and push. Or ask the agent to create them in step 3: it offers to.
+- *Existing project:* be on `main`, with your work committed (`git status` clean).
+
+**3. Run the setup.** Open the agent in the repository root and say:
+
+> Set up the agentic SDLC kit in this repo.
+
+It looks at your solution, then asks you:
+- **Spec tool:** OpenSpec (recommended), or none (a plain `plan.md` per change);
+- **Agents:** Claude Code, Codex, or both;
+- **Modules:** mutation testing, UI mock-ups and screenshots, EF Core migrations, cost report, harness evals, agent runs from issues, use-case architecture tests. It recommends modules from your code;
+- **Project names**, if it isn't sure.
+
+Then it works on a `chore/agentic-sdlc-setup` branch: installs the kit, fills in your project names and commands, runs every build, test and check, and commits.
+
+**4. Review and merge the setup PR.** The agent asks before it pushes and opens the PR. Create the `no-spec` and `protected-ok` labels (the agent can do it with `gh`), add both to this PR (the setup changes protected files without a plan), read it, and merge.
+
+**5. Do the owner-only steps the PR lists.** Only the ones for your options. For example: turn on Codex review, protect `main`, add the secrets for agent runs, sign in once for UI screenshots.
+
+**6. Make your first change.** Ask the agent for something small, e.g. *"Add a health endpoint that returns the app version."* It writes the plan and stops. You approve, it builds with tests, a fresh verifier checks it against the plan, it opens the PR, CI and the AI reviewer check it, and you merge. With agent runs, open an issue and add the `agent:plan` label instead.
+
+**Other developers on the team** don't need the skill. After cloning, they run `git config core.hooksPath .githooks` (and `dotnet tool restore`, and install the OpenSpec CLI if you use it), then work through the agent as in step 6.
+
+**Later:** say *"Update the agentic SDLC kit"* to get a newer version as a PR. Your own edits are kept, and clashes are marked for you to resolve.
+
+More in **[docs/install.md](docs/install.md)**: every option, running the installer without an agent, and how updates work.
 
 ## The loop
 
