@@ -21,7 +21,7 @@ Closes #
 - [ ] `policy-review` skill run on the change and the diff; findings resolved or listed under "Notes for the reviewer"
 
 ## How it was verified
-- [ ] Changed projects build (see "Build, Test, Verify" in `AGENTS.md`)
+- [ ] Changed projects build (commands in `AGENTS.md`)
 - [ ] Unit tests pass
 - [ ] Tests added or updated for changed code
 - [ ] Integration tests run, if affected

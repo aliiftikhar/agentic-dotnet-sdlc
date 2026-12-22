@@ -31,7 +31,7 @@ The change name, e.g. `add-order-notes`. The change folder is `changes/<name>/`.
 2. **Tasks.** For every ticked task in `tasks.md`, confirm the diff contains that work and its stated verification was possible. A ticked task with no matching work is a gap. Unticked tasks are a gap unless the task says it is done after archive.
 3. **Design.** Each decision in `design.md` was followed. A different approach is a gap unless the plan was updated to say so.
 4. **Outside the plan.** The diff adds no behaviour that no scenario or task asks for (new endpoints, fields, UI, settings, side effects). Small supporting changes the tasks imply are fine.
-5. **Tests that are cited actually pass.** You may run `dotnet test <test project> --filter <name>` for the tests you cite. Follow "Build, Test, Verify" in `AGENTS.md` for which projects you may build.
+5. **Tests that are cited actually pass.** You may run `dotnet test <test project> --filter <name>` for the tests you cite. Follow the build and test commands in `AGENTS.md` for which projects you may build.
 
 6. **Bug fixes.** If the change has `failing-test.md` (see "Bug fixes" in `docs/sdlc.md`):
    - with a commit: the recorded failing output fails because of the bug the plan describes (an assertion about the buggy behaviour, not a compile or setup error), and the recorded tests now pass (`dotnet test <test project> --filter <name>`); the failing test is the evidence for the bug's scenario.
@@ -43,7 +43,7 @@ The change name, e.g. `add-order-notes`. The change folder is `changes/<name>/`.
 7. **Screenshots.** If the diff changes UI files (see "UI changes" in `docs/sdlc.md` for which ones):
    - `screenshots.md` in the change folder is missing: a gap.
    - It says `Screenshots: none`: the `Reason:` holds (e.g. the change is only visible after an interaction); list the change under manual checks.
-   - Otherwise, open every screenshot it links and use them as evidence. A UI scenario counts as Pass when a screenshot clearly shows the element, text or layout it names; cite the image file. Anything that needs a click, hover, theme switch or a judgement of taste stays a manual check. Note whether each set was signed in or a guest: a guest view where the task expected a signed-in page means the saved session expired, which is a gap.
+   - Otherwise, open every screenshot it links and use them as evidence. A UI scenario counts as Pass when a screenshot clearly shows the element, text or layout it names; cite the image file. A blank page, a loading spinner or an error message where the page should be is a gap. Anything that needs a click, hover, theme switch or a judgement of taste stays a manual check. Note whether each set was signed in or a guest: a guest view where the task expected a signed-in page means the saved session expired, which is a gap.
    - A route that a screenshot task in `tasks.md` names but `screenshots.md` doesn't list is a gap.
 
 8. **Mock-ups.** For the same UI changes:

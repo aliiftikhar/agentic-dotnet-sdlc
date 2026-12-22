@@ -1,5 +1,5 @@
 #!/bin/bash
-# C# format check (see "Build, Test, Verify" in AGENTS.md). Rules are in .editorconfig.
+# C# format check (see docs/sdlc.md and AGENTS.md). Rules are in .editorconfig.
 #   scripts/format-check.sh          check what changed on this branch (compared with origin/main)
 #   scripts/format-check.sh --all    check everything (CI)
 #   scripts/format-check.sh --fix    reformat instead of checking (combine with --all for everything)

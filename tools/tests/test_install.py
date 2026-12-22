@@ -356,6 +356,17 @@ class SpecCheckWithoutSpecTool(unittest.TestCase):
         self.verify()
         self.assertEqual(self.check()[0], 0)
 
+    def test_naming_the_migrations_folder_covers_its_files(self):
+        migration = self.repo / "Shop.Api/Migrations/20260102030405_AddNote.cs"
+        migration.parent.mkdir(parents=True, exist_ok=True)
+        migration.write_text("class AddNote {}\n")
+        self.plan(["src/Order.cs"])
+        self.verify()
+        self.assertIn("20260102030405_AddNote.cs", self.check()[1])
+        self.plan(["Shop.Api/Migrations/"])
+        self.verify()
+        self.assertEqual(self.check()[0], 0, self.check()[1])
+
     def bug_fix(self, test):
         """A fix/ branch: failing test committed first, then the fix, then the record and the verdict."""
         git(self.repo, "switch", "-q", "-c", "fix/note")

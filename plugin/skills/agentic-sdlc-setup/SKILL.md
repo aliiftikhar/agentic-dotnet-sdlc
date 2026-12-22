@@ -41,7 +41,7 @@ You need, for the profile in step 3:
 - the folders that hold only test projects, and the unit test project;
 - the code worth mutation testing (use cases, services, domain; not repositories that integration tests cover);
 - EF Core: the project with the `DbContext`, the startup project, the migrations folder, and what the app needs at design time (often a connection string that is never used);
-- a Blazor or Razor UI: the folders with `.razor` and `.css` files, the apps to start and their local http ports;
+- a Blazor or Razor UI: the folders with `.razor` and `.css` files, the apps to start, their local http ports and launch profile, and any setting they need to start (often a connection string);
 - which paths its rules protect;
 - which of the kit's files it already has its own version of, **under any name**: a Stop hook, CI, git hooks, `.editorconfig`, `global.json`, a tool manifest.
 
@@ -82,7 +82,7 @@ python3 "$kit/tools/install.py" --target . --spec <spec> --agents <a,b> --module
 ## 5. Tailor what the installer couldn't
 
 1. **Existing files** (reported as `.kit-new`): merge the kit's version into the owner's file, keeping everything the owner wrote. On **code** (structure, style, tests, packages) the repository's rule wins; on the **steps of a change** `docs/sdlc.md` wins, so change a sentence of the owner's that contradicts it (e.g. "small fixes need no plan") and list it in the PR. Then delete the `.kit-new` file.
-   - `AGENTS.md`: add only the "How changes are made" section, and "Review guidelines" if Codex reviews the repo. Leave out "Code Style" and "Build, Test, Verify" when the file covers them already. Where it names a review to run before a pull request, keep it: `docs/sdlc.md` runs it before the verifier. Where it gives a command the kit has a script for (mutation testing), point to the script.
+   - `AGENTS.md`: add only the "How changes are made" section, and "Review guidelines" if Codex reviews the repo. Leave out "Code Style" and "Build, Test, Verify" when the file covers them already. Where it names a review to run before a pull request, keep it: `docs/sdlc.md` runs it before the verifier. Where it gives a command the kit has a script for (mutation testing), point to the script. Where it lists protected paths, keep the list and add "and the others listed in `docs/sdlc.md`".
    - `.claude/settings.json`: the union of both `deny` and `ask` lists, the kit's `PreToolUse` hooks, and the owner's Stop hook if `provides` lists the kit's. If its Stop hook doesn't run `scripts/migration-check.sh`, leave it: CI does.
    - `CLAUDE.md`: add the kit's notes, naming the hooks that are really installed.
    - The PR template: one template with the owner's sections and the kit's, no section twice.
@@ -101,6 +101,7 @@ Run each check and fix the setup (never the check) until it passes:
 - `bash -n` on every installed script; `python3 -m unittest discover scripts/tests` if `scripts/tests/` exists;
 - `scripts/spec-check.sh`: on this branch it must fail with "no change folder" (the setup changes code without a plan): that's the check working. The setup PR goes in with the `no-spec` label;
 - **no contradictions:** read `AGENTS.md`, `CLAUDE.md` and `docs/sdlc.md` once as a new agent would. No two of them may give different rules for the same thing, and every file, script, hook and command they name must exist;
+- **screenshots** (ui module, if Chromium for Playwright is installed): take one of the home page in a scratch change folder and **look at the image**: the script can't tell a page from an error page. Delete the folder afterwards;
 - `scripts/migration-check.sh` (migrations module), `scripts/eval-run.sh --check` (evals module; no tasks yet is fine);
 - for a Claude Code install, check `.claude/settings.json` parses: `python3 -m json.tool .claude/settings.json`.
 

@@ -128,8 +128,15 @@ planned=$(printf '%s\n' "$plan_text" \
   | sed 's|^\./||' | sort -u)
 
 # A full path counts whatever its extension, so `MyApi/Dockerfile` works; a bare name like `Program.cs` needs a known one.
+# A migration's file name has a timestamp nobody can plan, so naming the migrations folder covers the files in it.
 is_planned() {
   grep -qF -- "$1" <<<"$plan_text" && return 0
+  if [ -n "$P_MIGRATIONS_PROJECT" ]; then
+    case "$1" in
+      "$P_MIGRATIONS_PROJECT/$P_MIGRATIONS_FOLDER/"*)
+        grep -qF -- "$P_MIGRATIONS_PROJECT/$P_MIGRATIONS_FOLDER" <<<"$plan_text" && return 0 ;;
+    esac
+  fi
   while read -r path; do
     [ -z "$path" ] && continue
     case "$1" in

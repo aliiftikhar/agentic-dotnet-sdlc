@@ -17,7 +17,7 @@ Follow the flow in docs/sdlc.md from apply onwards, exactly as in a local sessio
 <!-- kit:else -->
 1. Implement the change with the `change-apply` skill, task by task, with the tests AGENTS.md
 <!-- kit:end -->
-   asks for. Build and run the tests (see "Build, Test, Verify"). Commit and push each task as you finish it.
+   asks for. Build and run the tests (commands in `AGENTS.md`). Commit and push each task as you finish it.
 <!-- kit:if mutation -->
    After each task that changes code the mutation check covers, run
    `scripts/mutation-check.sh <that task's files>` and fix its survivors before the next task.

@@ -117,7 +117,7 @@ When a branch adds or changes code under `mutation` in `repo-profile.json`, run 
 scripts/mutation-check.sh
 ```
 
-Run the script, not `dotnet stryker` directly. Stryker.NET 4.x needs the .NET 8 runtime (don't let it roll forward, which breaks its argument parsing). The script runs Stryker.NET on the changed files only and passes only when **every mutant is killed: 0 survived and 0 uncovered**. If it fails, it lists each surviving change (file, line, original code, mutation). Add tests, or strengthen existing ones, until it passes. Don't weaken production code to make it pass.
+Run the script, not `dotnet stryker` directly. If the pinned Stryker.NET is 4.x, it needs the .NET 8 runtime (don't let it roll forward, which breaks its argument parsing). The script runs Stryker.NET on the changed files only and passes only when **every mutant is killed: 0 survived and 0 uncovered**. If it fails, it lists each surviving change (file, line, original code, mutation). Add tests, or strengthen existing ones, until it passes. Don't weaken production code to make it pass.
 
 If a mutant genuinely can't be killed (the change has no observable effect), disable it with a `// Stryker disable once <mutator> : <reason>` comment and call it out in the PR. Files whose change is whitespace only are skipped, and so are the files in `mutation.skip`, such as repositories that integration tests cover. Mutants of a property's default value (`{ get; set; } = string.Empty;`, `= [];`, `= new();`) and of log calls (`ignore-methods` in `stryker-config.json`) aren't counted.
 
@@ -129,6 +129,7 @@ Check as you go, not only at the end: when you finish a task that changes code i
 
 When you change the EF Core model or `DbContext`, create the migration with the EF tool, `dotnet ef migrations add <Name>`, one per change (`dotnet tool restore` first, for the pinned `dotnet-ef`), with the projects and folder under `migrations` in `repo-profile.json`; `AGENTS.md` may give the full command. Never write, edit or delete migration files yourself, and never apply migrations (`dotnet ef database update`): that happens after merge, the way this repository deploys.
 
+- In the plan, name the migrations folder: the file name has a timestamp you can't know yet.
 - Commit all three files the tool writes: the migration, its `.Designer.cs` (EF finds the migration through it) and the model snapshot.
 - To change a migration, remove it (`dotnet ef migrations remove`) and add it again; never edit it. Migrations already on `main` are never changed. If `main` gained a migration after yours, remove yours, merge `main` and add it again.
 - `scripts/migration-check.sh` fails when a migration on `main` changed, a change adds more than one migration, the model has changes no migration covers, or the new migration or snapshot differs from what the tool generates (it regenerates it to compare). It warns when `Up` drops, renames or alters columns or tables. It runs in CI (`.github/workflows/migration-check.yml`); run it yourself before committing a model change.
@@ -159,7 +160,7 @@ When you change the EF Core model or `DbContext`, create the migration with the 
 | `provides` | Files the kit would install that this repository already has its own version of; the kit's installer never writes them |
 | `mutation` | `project`, the `folders` in it to check, and `skip` (shell patterns, from the root) |
 | `migrations` | `project`, `startupProject`, `folder` (default `Migrations`), `modelPaths` (what can change the model), and `env`: settings the app needs at design time, never real secrets |
-| `ui` | `files` (shell patterns; `*` also crosses folders), `skip`, `apps` to start for screenshots (`name`, `project`, `url`, optional `launchProfile` and `sources`; the last one serves the pages), `loginPath`, `env` (never real secrets) |
+| `ui` | `files` (shell patterns; `*` also crosses folders), `skip`, `apps` to start for screenshots (`name`, `project`, `url`, optional `launchProfile` and `sources`; the last one serves the pages), `loginPath`, `env`: settings the apps need to start (never real secrets) |
 | `evals` | Only for the `remove-usecase` eval setup: `useCases`, `unitTests`, `repositoryFile` (with `{name}`), `programFile` |
 
 <!-- kit:if evals -->
