@@ -918,6 +918,8 @@ def main():
     parser.add_argument("--ref", default="main", help="the harness version to snapshot (default: main)")
     parser.add_argument("--keep", action="store_true", help="keep the snapshot folders for a look afterwards")
     args = parser.parse_args()
+    if PROFILE_ERROR:
+        parser.error(PROFILE_ERROR)
     tasks = load_tasks(args.tasks)
 
     if args.check:
