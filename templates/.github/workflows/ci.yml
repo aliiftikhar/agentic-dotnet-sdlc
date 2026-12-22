@@ -9,33 +9,34 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # If a deployment workflow checks that CI passed (e.g. by looking up runs of this file),
 # update it whenever you rename this file.
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the migration check compares with main
-      - uses: actions/setup-dotnet@v4
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json   # the same SDK locally and in CI
 
       - name: Check C# formatting
         run: scripts/format-check.sh --all
 
-      # One build step per deployable project that the test project doesn't already build
-      - name: Build <WebProject>
-        run: dotnet build ./<WebProject>/<WebProject>.csproj --configuration Release
-
-      - name: Run unit tests (builds <ApiProject>)
-        run: dotnet test ./<UnitTestProject>/<UnitTestProject>.csproj --configuration Release
-
-      # kit:if migrations
-      # Migrations come only from `dotnet ef migrations add` (see "Database Migrations" in AGENTS.md)
-      - name: Check migrations were made by the EF tool
-        run: scripts/migration-check.sh
-      # kit:end
+      # What to build and which project holds the unit tests: repo-profile.json
+      - name: Build and run the unit tests
+        run: |
+          profile=$(python3 -I scripts/repo_profile.py --shell)
+          eval "$profile"
+          for target in "${P_BUILD_TARGETS[@]}"; do
+            dotnet build "$target" --configuration Release
+          done
+          dotnet test "$P_UNIT_TESTS" --configuration Release

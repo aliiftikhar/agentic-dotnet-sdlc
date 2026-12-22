@@ -6,7 +6,7 @@
 #       --branch  the change's branch (default: the current branch)
 #       --print   print only; don't write cost.md
 #
-# See "Cost report" in AGENTS.md. Prices: scripts/model-prices.json.
+# See "Cost report" in docs/sdlc.md. Prices: scripts/model-prices.json.
 set -u
 repo=$(git rev-parse --show-toplevel) || exit 1
 exec python3 "$repo/scripts/cost_report.py" "$@"

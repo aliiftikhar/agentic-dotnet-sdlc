@@ -1,6 +1,6 @@
 #!/bin/bash
 # Harness evals: give real tasks to an agent in a history-free snapshot and score the result.
-# See "Evals" in AGENTS.md. Configure the project names at the top of scripts/eval_run.py.
+# See "Evals" in docs/sdlc.md. The projects come from repo-profile.json; models and limits are at the top of scripts/eval_run.py.
 #   scripts/eval-run.sh --check [--tasks <ids>]          check the tasks still fit the code (no agent, free)
 #   scripts/eval-run.sh --agent claude|codex|copilot [--model <name>] [--effort <level>] [--tasks <ids>] [--ref <ref>] [--keep]
 #       [--provider openrouter]   claude only: a model through OpenRouter, key in $OPENROUTER_API_KEY

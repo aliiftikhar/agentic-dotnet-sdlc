@@ -2,7 +2,7 @@
 """Decides whether a GitHub event starts an agent run, and what it works on.
 
 Used by .github/workflows/agent-plan.yml and agent-build.yml (see "Agent runs from issues" in
-AGENTS.md). Reads the event from GITHUB_EVENT_PATH, asks the GitHub API through `gh api` when it
+docs/sdlc.md). Reads the event from GITHUB_EVENT_PATH, asks the GitHub API through `gh api` when it
 needs more, and writes key=value lines to GITHUB_OUTPUT:
 
   run          true or false

@@ -4,26 +4,17 @@
 # changed, check migrations came from the EF tool (scripts/migration-check.sh). On failure it blocks once (exit 2) and hands the errors back
 # to Claude to fix; it never blocks twice in a row, so it can't loop.
 
-# --- Configure for your repository -------------------------------------------------
-# "<regex for changed paths>=<project folder to build>"
-BUILD_RULES=(
-  '^(<SharedUiProject>|<WebProject>)/=<WebProject>'
-  '^<AdminProject>/=<AdminProject>'
-)
-# Changed paths matching this run the unit tests (building the test project builds the code it tests)
-TEST_RULE='^(<ApiProject>|<UnitTestProject>)/'
-UNIT_TEST_PROJECT='<UnitTestProject>'
-# kit:if migrations
-# Changed paths matching this run scripts/migration-check.sh (the model, the DbContext, the migrations)
-MIGRATION_RULE='^<ApiProject>/(Models/|Migrations/|.*DbContext\.cs$)'
-# kit:else
-MIGRATION_RULE=''   # no migration check installed
-# kit:end
-# -----------------------------------------------------------------------------------
+# What to build, test and check comes from repo-profile.json.
 
 input=$(cat)
 repo=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$repo" || exit 0
+if ! profile=$(python3 -I scripts/repo_profile.py --shell 2>&1); then
+  printf 'The build and tests were not run: %s\n' "$profile" >&2
+  grep -qE '"stop_hook_active" *: *true' <<<"$input" && exit 0
+  exit 2
+fi
+eval "$profile"   # P_... from repo-profile.json
 
 dotnet_bin=$(command -v dotnet || echo /usr/local/share/dotnet/dotnet)
 [ -x "$dotnet_bin" ] || exit 0
@@ -45,22 +36,35 @@ state=$( { git diff --no-renames "$base"; git ls-files --others --exclude-standa
 stamp="$(git rev-parse --git-dir)/claude-verify-ok"
 [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$state" ] && exit 0
 
+# touches <path prefix>...: some changed file is under one of them
+touches() {
+  local file prefix
+  while read -r file; do
+    for prefix in "$@"; do
+      case "$file" in "$prefix"*) return 0 ;; esac
+    done
+  done <<<"$changed"
+  return 1
+}
+
 builds=()
-for rule in "${BUILD_RULES[@]}"; do
-  grep -qE "${rule%%=*}" <<<"$changed" && builds+=("${rule#*=}")
+for i in "${!P_BUILD_TARGETS[@]}"; do
+  IFS=$'\t' read -ra paths <<<"${P_BUILD_WHEN[$i]}"
+  touches "${paths[@]}" && builds+=("${P_BUILD_TARGETS[$i]}")
 done
-run_unit_tests=false
-grep -qE "$TEST_RULE" <<<"$changed" && run_unit_tests=true
+# Shared build files (Directory.Build.props and the like) can break any of them.
+grep -qE '^[^/]+\.(props|targets)$' <<<"$changed" && builds=("${P_BUILD_TARGETS[@]}")
 
 failures=""
-for project in "${builds[@]}"; do
+for project in ${builds[@]+"${builds[@]}"}; do
   output=$("$dotnet_bin" build "$project" 2>&1) || failures+="Build failed: $project
 $(grep -E ' error [A-Z]+[0-9]+' <<<"$output" | sed 's/ \[.*\]$//' | sort -u | head -15)
 
 "
 done
 
-if [ "$run_unit_tests" = true ]; then
+UNIT_TEST_PROJECT=$P_UNIT_TESTS
+if [ ${#builds[@]} -gt 0 ]; then
   output=$("$dotnet_bin" build "$UNIT_TEST_PROJECT" 2>&1)
   if [ $? -ne 0 ]; then
     failures+="Build failed: $UNIT_TEST_PROJECT
@@ -80,7 +84,7 @@ $output
 
 "
 
-if [ -n "$MIGRATION_RULE" ] && grep -qE "$MIGRATION_RULE" <<<"$changed"; then
+if [ -x scripts/migration-check.sh ] && [ -n "$P_MIGRATIONS_PROJECT" ] && touches "${P_MODEL_PATHS[@]}" "$P_MIGRATIONS_PROJECT/$P_MIGRATIONS_FOLDER/"; then
   output=$("$repo/scripts/migration-check.sh" 2>&1) || failures+="$output
 
 "

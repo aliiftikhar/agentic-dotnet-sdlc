@@ -2,7 +2,7 @@
 
 What could go wrong now that AI agents plan, build, review and fix code in this repo, and what stops it. Scope: the agent harness (local agents, CI agent runs, review loop, tokens). The app's own security is covered per change by the `policy-review` skill.
 
-Last reviewed: <date>. Review it whenever `.github/`, `.claude/`, `.agents/`, `.codex/`, `scripts/` or the agent sections of `AGENTS.md` change; the `policy-review` skill checks harness changes against it.
+Last reviewed: <date>. Review it whenever `.github/`, `.claude/`, `.agents/`, `.codex/`, `scripts/` or the `docs/sdlc.md` change; the `policy-review` skill checks harness changes against it.
 
 How to use this template: go through each row in your repo, set the status, and write your real gaps. Mark a control ✅ only where a real run or PR showed it working, and link that PR.
 

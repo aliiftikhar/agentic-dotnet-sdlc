@@ -1,5 +1,5 @@
 #!/bin/bash
-# Migration check for this branch (compared with origin/main). See "Database Migrations" in AGENTS.md.
+# Migration check for this branch (compared with origin/main). See "Database Migrations" in docs/sdlc.md.
 # Migrations come only from `dotnet ef migrations add`; nobody writes or edits them by hand. This fails when:
 #   1. a migration already on main is changed or deleted (only the model snapshot may change, with a new one);
 #   2. the branch adds more than one migration;
@@ -8,16 +8,27 @@
 #      snapshot restored from the merge base, and `dotnet ef migrations add` rerun with the same name.
 # The files are put back afterwards. Needs no database. Usage: scripts/migration-check.sh
 
-# --- Configure for your repository -------------------------------------------------
-PROJECT='<ApiProject>'            # the project that holds the DbContext and its migrations
-# -----------------------------------------------------------------------------------
+# The projects and the migrations folder come from "migrations" in repo-profile.json.
 
 set -u
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
+profile=$(python3 -I scripts/repo_profile.py --shell) || exit 1
+eval "$profile"   # P_... from repo-profile.json
+PROJECT=$P_MIGRATIONS_PROJECT
+if [ -z "$PROJECT" ]; then
+  echo "Migration check: repo-profile.json has no \"migrations\" section." >&2
+  exit 1
+fi
+ef_args=(--project "$PROJECT" --startup-project "$P_MIGRATIONS_STARTUP")
+# Settings the app needs at design time, such as a connection string that is never used; the environment wins.
+for setting in ${P_MIGRATIONS_ENV[@]+"${P_MIGRATIONS_ENV[@]}"}; do
+  name=${setting%%=*}
+  [ -n "${!name:-}" ] || export "$setting"
+done
 
-dir=$PROJECT/Migrations
-# The model snapshot the tool keeps (<YourDbContext>ModelSnapshot.cs), on this branch or on main.
+dir=$PROJECT/$P_MIGRATIONS_FOLDER
+# The model snapshot the tool keeps (<DbContext>ModelSnapshot.cs), on this branch or on main.
 snapshot=$( { ls "$dir"/*ModelSnapshot.cs 2>/dev/null; git ls-tree --name-only origin/main -- "$dir/" 2>/dev/null | grep 'ModelSnapshot\.cs$'; } | head -1)
 snapshot=${snapshot:-$dir/ModelSnapshot.cs}
 dotnet_bin=$(command -v dotnet || echo /usr/local/share/dotnet/dotnet)
@@ -28,9 +39,9 @@ if [ -z "$base" ]; then
   exit 1
 fi
 
-api_changed=$( { git diff --name-only --no-renames "$base" -- "$PROJECT"; git ls-files --others --exclude-standard -- "$PROJECT"; } | sort -u )
-if [ -z "$api_changed" ]; then
-  echo "Migration check: nothing under $PROJECT changed."
+model_changed=$( { git diff --name-only --no-renames "$base" -- "${P_MODEL_PATHS[@]}" "$dir"; git ls-files --others --exclude-standard -- "${P_MODEL_PATHS[@]}" "$dir"; } | sort -u )
+if [ -z "$model_changed" ]; then
+  echo "Migration check: nothing under ${P_MODEL_PATHS[*]} changed."
   exit 0
 fi
 
@@ -59,7 +70,7 @@ if grep -q "	$snapshot\$" <<<"$changes" && [ ${#added[@]} -eq 0 ]; then
 fi
 if [ ${#added[@]} -gt 1 ]; then
   problems+="  ${#added[@]} new migrations (${added[*]##*/}). Keep one per change: remove them with
-  'dotnet ef migrations remove --project $PROJECT' (once per migration) and add one.\n"
+  'dotnet ef migrations remove ${ef_args[*]}' (once per migration) and add one.\n"
 fi
 for migration in ${added[@]+"${added[@]}"}; do
   [ -f "${migration%.cs}.Designer.cs" ] || problems+="  $migration: no matching .Designer.cs, so it wasn't made by dotnet ef migrations add.\n"
@@ -72,11 +83,11 @@ fi
 
 "$dotnet_bin" tool restore >/dev/null || exit 1
 
-output=$("$dotnet_bin" ef migrations has-pending-model-changes --project "$PROJECT" 2>&1)
+output=$("$dotnet_bin" ef migrations has-pending-model-changes "${ef_args[@]}" 2>&1)
 if [ $? -ne 0 ]; then
   if grep -q "Changes have been made to the model" <<<"$output"; then
     echo "Migration check failed: the model has changes that no migration covers. Run"
-    echo "  dotnet ef migrations add <Name> --project $PROJECT"
+    echo "  dotnet ef migrations add <Name> ${ef_args[*]} --output-dir $P_MIGRATIONS_FOLDER"
   else
     echo "Migration check: dotnet ef couldn't build or load the model:"
     grep -vE '^(warn|info):|^ {6}' <<<"$output" | tail -15
@@ -111,7 +122,7 @@ else
   rm -f "$snapshot"
 fi
 
-output=$("$dotnet_bin" ef migrations add "$name" --project "$PROJECT" 2>&1)
+output=$("$dotnet_bin" ef migrations add "$name" "${ef_args[@]}" --output-dir "$P_MIGRATIONS_FOLDER" 2>&1)
 if [ $? -ne 0 ]; then
   echo "Migration check: dotnet ef migrations add failed while regenerating $name:"
   grep -vE '^(warn|info):|^ {6}' <<<"$output" | tail -15
@@ -134,7 +145,7 @@ diff -q <(clean "$backup/$(basename "$snapshot")") <(clean "$snapshot") >/dev/nu
 
 if [ -n "$failed" ]; then
   printf 'Migration check failed: these differ from what dotnet ef migrations add generates (edited or written by hand?).\n%b' "$failed"
-  echo "Fix: 'dotnet ef migrations remove --project $PROJECT', then 'dotnet ef migrations add $name --project $PROJECT'."
+  echo "Fix: 'dotnet ef migrations remove ${ef_args[*]}', then 'dotnet ef migrations add $name ${ef_args[*]} --output-dir $P_MIGRATIONS_FOLDER'."
   exit 1
 fi
 echo "Migration check passed: $id is what dotnet ef migrations add generates."

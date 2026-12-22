@@ -8,7 +8,7 @@ id: R01-get-order            # must match the file name
 kind: remove                 # remove | replay | bugfix
 size: small                  # small | medium (for picking a smoke set)
 setup: remove-usecase GetOrder   # or: patch (applies <id>.patch)
-hidden_tests: [<UnitTestProject>/UseCases/GetOrder/GetOrderHandlerTests.cs]
+hidden_tests: [<path from the repository root>/GetOrderHandlerTests.cs]
 hidden_tests_sha: [<blob hash>]   # git rev-parse HEAD:<hidden test file>, one per file
 ---
 <the request, in the owner's words, naming the public contract the hidden tests need>

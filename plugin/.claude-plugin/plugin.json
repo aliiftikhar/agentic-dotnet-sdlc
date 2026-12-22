@@ -1,7 +1,7 @@
 {
   "name": "agentic-sdlc",
-  "version": "4.0.0",
-  "description": "Sets up (or updates) the agentic .NET SDLC kit in a new or existing repository: asks which spec tool and modules you want, installs them, fills in your project names and opens the setup PR.",
+  "version": "5.0.0",
+  "description": "Sets up (or updates) the agentic .NET SDLC kit in a new or existing repository: reads how your code is built, asks what it can't find, installs the spec tool and modules you choose and opens the setup PR.",
   "author": {
     "name": "aliiftikhar"
   },

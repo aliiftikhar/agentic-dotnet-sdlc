@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code PreToolUse hook for file edits: blocks changes to the test files a bug fix recorded in
-# an active change folder's failing-test.md (see "Bug fixes" in AGENTS.md). The test proves
+# an active change folder's failing-test.md (see "Bug fixes" in docs/sdlc.md). The test proves
 # the bug, so the fix goes in production code. Bash edits aren't seen here; scripts/spec-check.sh catches those.
 input=$(cat)
 file=$(grep -oE '"file_path" *: *"[^"]*"' <<<"$input" | head -1 | sed -E 's/.*: *"([^"]*)"/\1/')

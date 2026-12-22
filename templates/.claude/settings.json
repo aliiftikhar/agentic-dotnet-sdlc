@@ -12,18 +12,24 @@
       "Bash(dotnet ef *database*)",
       "Bash(dotnet-ef *database*)",
       "Bash(dotnet tool run dotnet-ef *database*)",
-      "Edit(/<ApiProject>/Migrations/**)"
+      "Edit(/<MigrationsFolder>/**)"
 // kit:end
     ],
     "ask": [
       "Edit(/.github/**)",
       "Edit(/.githooks/**)",
-      "Edit(/.claude/settings.json)",
-      "Edit(/.claude/hooks/**)",
-      "Edit(/.claude/agents/**)",
+      "Edit(/.claude/**)",
       "Edit(/.codex/**)",
-      "Edit(/.agents/agents/**)",
-      "Edit(/scripts/**)"
+      "Edit(/.agents/**)",
+      "Edit(/scripts/**)",
+      "Edit(/.config/dotnet-tools.json)",
+      "Edit(/dotnet-tools.json)",
+      "Edit(/global.json)",
+      "Edit(/.editorconfig)",
+      "Edit(/Directory.Build.props)",
+      "Edit(/Directory.Packages.props)",
+      "Edit(/repo-profile.json)",
+      "Edit(/docs/sdlc.md)"
     ]
   },
   "hooks": {

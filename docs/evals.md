@@ -12,7 +12,7 @@ The harness is everything in this kit that steers a coding agent: `AGENTS.md`, s
 
 ## Setup
 
-1. Copy `templates/scripts/eval-run.sh`, `templates/scripts/eval_run.py` (it uses `cost_report.py` and `model-prices.json` from the same folder), `templates/evals/` and the "Evals" section of `templates/AGENTS.md`. Fill in the configure block at the top of `eval_run.py`: API and test project folders, where use cases and repositories live, and the default models. You need Python 3 (standard library only) and the `claude` and/or `codex` CLIs, signed in by you.
+1. Copy `templates/scripts/eval-run.sh`, `templates/scripts/eval_run.py` (it uses `cost_report.py` and `model-prices.json` from the same folder), `templates/evals/` and the "Evals" section of `templates/docs/sdlc.md`. The test project comes from `repo-profile.json`; set the default models at the top of `eval_run.py`. For the `remove-usecase` setup, also fill in `evals` in the profile (one folder per use case, one file with its registration and endpoint); otherwise use `patch` setups. You need Python 3 (standard library only) and the `claude` and/or `codex` CLIs, signed in by you.
 2. Add to `.gitignore`:
    ```
    evals/results/logs/

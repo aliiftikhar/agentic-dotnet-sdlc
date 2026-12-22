@@ -5,10 +5,9 @@ v1 checks the code. v2 makes the agent agree **what** it is building before it w
 | Piece | Where it runs | What it does | Files |
 |---|---|---|---|
 | OpenSpec | Claude Code (`/opsx:*`) and Codex (`$openspec-*`) | propose → apply → archive, with `explore` and `update` for thinking and revising | created by `openspec init` |
-| Workflow rule | Every agent session | Every change goes through OpenSpec; stop after propose for approval; policy review and archive before the PR | `AGENTS.md` ("Specs and Workflows") |
+| Workflow rule | Every agent session | Every change goes through OpenSpec; stop after propose for approval; policy review, verifier and archive before the PR | `docs/sdlc.md` ("Specs and Workflows") |
 | Project rules | Every proposal | Context and per-artifact rules OpenSpec adds to the agent's instructions | `openspec/config.yaml` |
 | Policy review | Before the PR | Flags security and personal-data concerns for the owner | `.agents/skills/policy-review/` |
-| Use-case skills | During apply | The order of work for a new use case, a model change and handler tests | `.agents/skills/create-usecase/`, `model-change/`, `handler-tests/` |
 | Spec check | Claude hook before `gh pr create`, and CI on every PR | The branch has an OpenSpec change, and every changed file is named in its `design.md` or `tasks.md` (**plan matches diff**) | `scripts/spec-check.sh`, `.claude/hooks/spec-check-before-pr.sh`, `.github/workflows/spec-check.yml` |
 | `no-spec` label | Hook and CI | The owner's way to skip the spec check for a change they say doesn't need a spec | label on the PR |
 
@@ -23,7 +22,7 @@ The setup skill and `tools/install.py` do steps 2 to 6 for you (see [install.md]
    ```
    OpenSpec collects anonymous usage data by default; set `OPENSPEC_TELEMETRY=0` to turn it off.
 2. **Project rules:** copy the `context` and `rules` from `templates/openspec/config.yaml` into the `openspec/config.yaml` that `init` created, and fill in the placeholders.
-3. **Instructions:** copy the "Specs and Workflows (OpenSpec)" section of `templates/AGENTS.md` into your `AGENTS.md`, and the Claude hook notes from `templates/CLAUDE.md`.
+3. **Instructions:** copy the "Specs and Workflows (OpenSpec)" section of `templates/docs/sdlc.md` into your `docs/sdlc.md`, link it from `AGENTS.md`, and the Claude hook notes from `templates/CLAUDE.md`.
 4. **Skills:** copy `.agents/skills/` (Codex reads it) and `.claude/skills/` (symlinks to the same folders, for Claude Code). Use `cp -R` so the symlinks stay symlinks. Fill in the `<placeholders>`, especially the personal-data list in `policy-review`.
 5. **Spec check:** copy `scripts/spec-check.sh`, `.claude/hooks/spec-check-before-pr.sh`, the extra hook in `.claude/settings.json` and `.github/workflows/spec-check.yml`. Create a `no-spec` label in GitHub.
 6. **PR template:** copy the "Spec" section from `templates/.github/pull_request_template.md`.
@@ -35,7 +34,7 @@ The setup skill and `tools/install.py` do steps 2 to 6 for you (see [install.md]
 1. Ask the agent for a feature or a fix in plain words. The `AGENTS.md` rule makes it start with **propose**, which writes `openspec/changes/<name>/`: `proposal.md` (why and what), `specs/` (requirements with scenarios), `design.md` (how) and `tasks.md` (steps, naming every file).
 2. The agent stops. Review the files, ask questions, or have it revise them with `/opsx:update`. Nothing is built yet.
 3. Approve, and it **applies** the tasks. The v1 checks (Stop hook, architecture tests, mutation check) still run.
-4. Before the PR it runs **policy-review**, which writes `policy-review.md` into the change folder, then **archives** the change on the same branch, so the living spec in `openspec/specs/` lands with the code.
+4. Before the PR it runs **policy-review**, which writes `policy-review.md` into the change folder, then the verifier, then **archives** the change on the same branch, so the living spec in `openspec/specs/` lands with the code.
 5. `gh pr create` runs the spec check and the mutation check. CI runs the spec check again with the build and tests.
 
 See [`examples/add-order-note/`](examples/add-order-note/) for a complete change: proposal, spec, design, tasks and policy review.
@@ -47,6 +46,7 @@ See [`examples/add-order-note/`](examples/add-order-note/) for a complete change
 - **No code changed** (only OpenSpec files): passes.
 - **Code changed, no OpenSpec change** on the branch, active or archived: fails.
 - **A change folder is missing** `proposal.md`, `design.md`, `tasks.md` or a `specs/**/spec.md`: fails.
+- **Code changed after the verifier's verdict** (the `Verified at:` commit in `verification.md`): fails.
 - **A changed file isn't named** in `design.md` or `tasks.md`: fails. A full path counts whatever the file type; a bare name like `Program.cs` matches any folder.
 - **A file is named but not changed:** warning only, since plans often mention files they only read.
 

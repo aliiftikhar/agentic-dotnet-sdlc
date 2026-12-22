@@ -15,7 +15,7 @@ Closes #
 <!-- Link the change folder: changes/<name>/ (plan.md, verification.md). `scripts/spec-check.sh` must pass, or the PR has the `no-spec` label. -->
 <!-- kit:end -->
 - Change folder: 
-- [ ] Verifier verdict (from `verification.md`): 
+- [ ] Verifier verdict (from `verification.md`), with no code change after it: 
 - Manual checks the verifier listed for the owner: 
 - Bug fix only: failing-test commit (from `failing-test.md`), or "none: <reason>": 
 - [ ] `policy-review` skill run on the change and the diff; findings resolved or listed under "Notes for the reviewer"
@@ -28,7 +28,7 @@ Closes #
 
 <!-- kit:if ui -->
 ## Screenshots
-<!-- Required if UI files changed (UI_FILES in scripts/spec-check.sh): embed the images listed in the change's mockups.md and screenshots.md side by side, linked by commit SHA (`git rev-parse HEAD` once the images are committed), not by branch name: the branch is deleted after merge and branch links break. E.g. ![Orders, desktop](https://github.com/<owner>/<repo>/blob/<commit-sha>/<change folder>/screenshots/<file>.png?raw=true) -->
+<!-- Required if UI files changed (ui.files in repo-profile.json): embed the images listed in the change's mockups.md and screenshots.md side by side, linked by commit SHA (`git rev-parse HEAD` once the images are committed), not by branch name: the branch is deleted after merge and branch links break. E.g. ![Orders, desktop](https://github.com/<owner>/<repo>/blob/<commit-sha>/<change folder>/screenshots/<file>.png?raw=true) -->
 - [ ] Not applicable (no UI change)
 - [ ] Mock-up drawn before the code / Mock-up: none, because: 
 
@@ -50,7 +50,7 @@ Closes #
 
 <!-- kit:end -->
 ## Protected paths
-<!-- .github/, .githooks/, .claude/settings.json, .claude/hooks/, .claude/agents/, .codex/, .agents/agents/, scripts/, <ApiProject>/Migrations/ -->
+<!-- The list is under "Branches, pull requests and protected paths" in docs/sdlc.md. New or changed NuGet packages count too. -->
 - [ ] None changed
 - [ ] Changed at the owner's request (owner adds the `protected-ok` label): 
 

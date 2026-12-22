@@ -22,14 +22,9 @@ import urllib.request
 from pathlib import Path
 
 import cost_report
+import repo_profile
 
 # --- Configure for your repository -------------------------------------------------
-API_PROJECT = "<ApiProject>"              # folder of the API project (use cases, repositories, Program.cs)
-TEST_PROJECT = "<UnitTestProject>"        # folder of the unit test project the answer keys run in
-USECASES_DIR = f"{API_PROJECT}/UseCases"  # one folder per use case: <Name>/<Name>Handler.cs, ...
-TEST_USECASES_DIR = f"{TEST_PROJECT}/UseCases"
-REPOSITORY_FILE = f"{API_PROJECT}/<RepositoriesFolder>/{{name}}Repository.cs"   # or None if use cases have none
-PROGRAM_FILE = f"{API_PROJECT}/Program.cs"  # holds the repository registration and the endpoint
 # Defaults keep runs comparable and within plan limits; override with --model and --effort.
 # Use the current model names your CLIs list (`claude --help`, `codex` model picker, `copilot --help`).
 DEFAULT_MODEL = {"claude": "sonnet", "codex": "<codex-model>", "copilot": "<copilot-model>"}
@@ -40,6 +35,14 @@ EXCLUDED_FILES = ()
 # -----------------------------------------------------------------------------------
 
 REPO = Path(__file__).resolve().parent.parent
+try:
+    PROFILE, PROFILE_ERROR = repo_profile.load(REPO), None
+except repo_profile.ProfileError as e:
+    PROFILE, PROFILE_ERROR = {}, str(e)  # main() stops with it
+TEST_PROJECT = PROFILE.get("unitTests", "").rstrip("/")  # the unit test project the answer keys run in
+# Only for the `remove-usecase` setup, in a repo with one folder per use case and one file holding its
+# registration and endpoint; without "evals" in repo-profile.json, tasks use the `patch` setup.
+LAYOUT = PROFILE.get("evals") or {}
 TASKS_DIR = REPO / "evals" / "tasks"
 SETS_DIR = REPO / "evals" / "sets"  # named task sets, e.g. smoke.txt: one id per line
 RESULTS_DIR = REPO / "evals" / "results"
@@ -71,7 +74,7 @@ OPENROUTER_KEY_ENV = "OPENROUTER_API_KEY"
 # and its session files stay apart from the owner's.
 OPENROUTER_CONFIG = Path.home() / ".claude-openrouter"
 
-APPROVAL = ("Approved. Apply it and finish the change as AGENTS.md describes, up to the step before opening "
+APPROVAL = ("Approved. Apply it and finish the change as AGENTS.md and docs/sdlc.md describe, up to the step before opening "
             "a pull request, committing on your branch. There is no remote: don't push or open a pull request.")
 
 # Commands the normal flow needs. Edits are accepted; the repo's deny rules still apply.
@@ -247,12 +250,15 @@ def scrub_secrets(folder):
 def remove_usecase(folder, name):
     """Delete a use case, its tests, its repository, and its using, registration and endpoint in Program.cs.
     Each piece must be found exactly once, so --check fails loudly when the code moves on."""
-    shutil.rmtree(folder / USECASES_DIR / name)
-    shutil.rmtree(folder / TEST_USECASES_DIR / name)
-    if REPOSITORY_FILE:
-        (folder / REPOSITORY_FILE.format(name=name)).unlink()
+    if not LAYOUT:
+        raise RuntimeError("remove-usecase needs \"evals\" in repo-profile.json; use a patch setup instead")
+    repository_file = LAYOUT.get("repositoryFile")
+    shutil.rmtree(folder / LAYOUT["useCases"] / name)
+    shutil.rmtree(folder / LAYOUT["unitTests"] / name)
+    if repository_file:
+        (folder / repository_file.format(name=name)).unlink()
 
-    program = folder / PROGRAM_FILE
+    program = folder / LAYOUT["programFile"]
     lines = program.read_text().split("\n")
 
     def drop(pattern, what):
@@ -262,7 +268,7 @@ def remove_usecase(folder, name):
         return hits[0]
 
     using = drop(rf"^using [\w.]+\.UseCases\.{name};", "using")
-    di = drop(rf"Add\w+<I{name}Repository, {name}Repository>", "registration") if REPOSITORY_FILE else None
+    di = drop(rf"Add\w+<I{name}Repository, {name}Repository>", "registration") if repository_file else None
     ref = drop(rf"\b{name}Request\b", "endpoint")
     start = next(i for i in range(ref, -1, -1) if lines[i].startswith("app.Map"))
     end = next(i for i in range(ref, len(lines)) if lines[i].startswith("})"))
@@ -813,7 +819,7 @@ def run_task(task, args, run_id, sha, version, log_dir):
         record.update(metrics or {k: None for k in (*empty_metrics(), "cost_usd_api")})
 
         checks = {}
-        # The work must be committed on a branch other than main, as AGENTS.md asks.
+        # The work must be committed on a branch other than main, as docs/sdlc.md asks.
         ahead = run(["git", "rev-list", "--count", "main..HEAD"], folder)[1].strip()
         checks["committed"] = ("pass" if record["branch"] not in ("", "main") and not record["uncommitted"]
                                and ahead not in ("", "0") else "fail")
