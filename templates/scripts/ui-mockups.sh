@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mock-ups of a planned UI change, drawn with the proposal before any code. See "UI changes" in AGENTS.md.
+# Mock-ups of a planned UI change, drawn with the proposal before any code. See "UI changes" in docs/sdlc.md.
 #
 #   scripts/ui-mockups.sh --new <change-name> <mock-up-name>
 #       Copies the starter page (scripts/ui-mockup-template.html: the app's stylesheets and layout
@@ -16,7 +16,7 @@
 # --- Configure for your repository -------------------------------------------------
 PLAYWRIGHT="playwright@1.64.1"   # same version as scripts/ui-screenshots.sh
 TEMPLATE="scripts/ui-mockup-template.html"
-SPRITE=""   # optional SVG sprite of <symbol id="..."> icons to inline, e.g. <SharedUiProject>/wwwroot/icons.svg
+SPRITE=""   # optional SVG sprite of <symbol id="..."> icons to inline, e.g. MyApp.Shared/wwwroot/icons.svg
 # -----------------------------------------------------------------------------------
 
 set -u

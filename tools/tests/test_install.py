@@ -22,11 +22,31 @@ def git(cwd, *args):
     return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout
 
 
+PROFILE = {
+    "build": {"Shop.Api": ["Shop.Api/"]},
+    "tests": ["Shop.Tests/"],
+    "unitTests": "Shop.Tests",
+    "mutation": {"project": "Shop.Api", "folders": ["UseCases"], "skip": ["*Repository.cs"]},
+    "migrations": {"project": "Shop.Api"},
+    "ui": {"files": ["Shop.Web/*.razor"]},
+}
+
+
+def write_profile(folder, **changes):
+    (folder / "repo-profile.json").write_text(json.dumps({**PROFILE, **changes}, indent=2) + "\n")
+
+
 def new_repo():
     folder = Path(tempfile.mkdtemp(prefix="kit-target-"))
     git(folder, "init", "-q", "-b", "main")
     git(folder, "config", "user.email", "test@example.com")
     git(folder, "config", "user.name", "Test")
+    (folder / "Shop.Api/UseCases").mkdir(parents=True)
+    (folder / "Shop.Api/UseCases/GetOrder.cs").write_text("class GetOrder {}\n")
+    (folder / "Shop.Api/Shop.Api.csproj").write_text("<Project />\n")
+    (folder / "Shop.Tests").mkdir()
+    (folder / "Shop.Tests/Shop.Tests.csproj").write_text("<Project />\n")
+    write_profile(folder)
     return folder
 
 
@@ -125,15 +145,18 @@ class InstallAndUpdate(unittest.TestCase):
         shutil.rmtree(self.repo, ignore_errors=True)
 
     def test_install_writes_manifest_and_links(self):
-        self.assertEqual(run("--target", str(self.repo), "--spec", "none", "--modules", "usecase-pattern",
-                             "--set", "ApiProject=Shop.Api", "--projects", "Shop.Api"), 0)
+        self.assertEqual(run("--target", str(self.repo), "--spec", "none", "--modules", "mutation,migrations",
+                             "--set", "EfCoreVersion=11.0.1", "--projects", "Shop.Api"), 0)
         manifest = json.loads((self.repo / install.MANIFEST).read_text())
         self.assertEqual(manifest["options"]["spec"], "none")
-        self.assertEqual(manifest["values"], {"ApiProject": "Shop.Api"})
-        self.assertTrue((self.repo / ".claude/skills/create-usecase").is_symlink())
-        self.assertTrue((self.repo / ".claude/skills/create-usecase/SKILL.md").is_file())
+        self.assertEqual(manifest["values"], {"EfCoreVersion": "11.0.1"})
+        self.assertTrue((self.repo / ".claude/skills/change-plan").is_symlink())
+        self.assertTrue((self.repo / ".claude/skills/change-plan/SKILL.md").is_file())
         self.assertTrue(os.access(self.repo / "scripts/spec-check.sh", os.X_OK))
-        self.assertIn("Shop.Api", (self.repo / "AGENTS.md").read_text())
+        stryker = json.loads((self.repo / "Shop.Tests/stryker-config.json").read_text())["stryker-config"]
+        self.assertEqual(stryker["project"], "Shop.Api.csproj")
+        self.assertEqual(stryker["mutate"], ["**/UseCases/**/*.cs"])
+        self.assertIn("Edit(/Shop.Api/Migrations/**)", (self.repo / ".claude/settings.json").read_text())
         self.assertTrue((self.repo / "Shop.Api/AGENTS.md").is_file())
         self.assertEqual((self.repo / "Shop.Api/CLAUDE.md").read_text(), "@AGENTS.md\n")
         self.assertIn("__pycache__/", (self.repo / ".gitignore").read_text())
@@ -146,6 +169,57 @@ class InstallAndUpdate(unittest.TestCase):
         self.assertTrue((self.repo / ".editorconfig.kit-new").is_file())
         manifest = json.loads((self.repo / install.MANIFEST).read_text())
         self.assertNotIn(".editorconfig", manifest["files"])
+
+    def test_needs_a_valid_profile(self):
+        (self.repo / "repo-profile.json").unlink()
+        self.assertEqual(run("--target", str(self.repo), "--modules", ""), 1)
+        write_profile(self.repo, tests=["No.Such.Tests/"])
+        self.assertEqual(run("--target", str(self.repo), "--modules", ""), 1)
+        self.assertFalse((self.repo / install.MANIFEST).exists())
+
+    def test_module_needs_its_profile_section(self):
+        profile = {k: v for k, v in PROFILE.items() if k != "mutation"}
+        (self.repo / "repo-profile.json").write_text(json.dumps(profile))
+        self.assertEqual(run("--target", str(self.repo), "--modules", "mutation"), 1)
+
+    def test_provided_files_are_never_written(self):
+        write_profile(self.repo, provides=[".githooks/", ".github/workflows/ci.yml", ".config/dotnet-tools.json"])
+        for args in ([], ["--update"]):
+            self.assertEqual(run("--target", str(self.repo), "--modules", "mutation", *args), 0)
+            for path in (".githooks/pre-commit", ".github/workflows/ci.yml", ".config/dotnet-tools.json"):
+                self.assertFalse((self.repo / path).exists(), path)
+                self.assertFalse((self.repo / (path + ".kit-new")).exists(), path)
+        self.assertTrue((self.repo / ".github/workflows/spec-check.yml").is_file())
+
+    def test_deleted_file_stays_deleted(self):
+        run("--target", str(self.repo), "--modules", "")
+        (self.repo / ".github/workflows/ci.yml").unlink()
+        for _ in range(2):
+            run("--target", str(self.repo), "--update")
+            self.assertFalse((self.repo / ".github/workflows/ci.yml").exists())
+
+    def test_merged_file_is_not_offered_again(self):
+        (self.repo / "AGENTS.md").write_text("# Mine\n")
+        run("--target", str(self.repo), "--modules", "")
+        (self.repo / "AGENTS.md.kit-new").unlink()
+        for _ in range(2):
+            run("--target", str(self.repo), "--update")
+            self.assertFalse((self.repo / "AGENTS.md.kit-new").exists())
+        self.assertEqual((self.repo / "AGENTS.md").read_text(), "# Mine\n")
+
+    def test_retired_module_leaves_its_files(self):
+        run("--target", str(self.repo), "--modules", "")
+        skill = self.repo / ".agents/skills/create-usecase/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("use cases\n")
+        path = self.repo / install.MANIFEST
+        manifest = json.loads(path.read_text())
+        manifest["options"]["modules"] = ["usecase-pattern"]
+        manifest["files"][".agents/skills/create-usecase/SKILL.md"] = install.current_digest(skill)
+        path.write_text(json.dumps(manifest))
+        self.assertEqual(run("--target", str(self.repo), "--update"), 0)
+        self.assertTrue(skill.is_file())
+        self.assertNotIn(".agents/skills/create-usecase/SKILL.md", json.loads(path.read_text())["files"])
 
     def test_update_replaces_untouched_and_removes_dropped_module(self):
         run("--target", str(self.repo), "--modules", "mutation")
@@ -200,7 +274,7 @@ class ThreeWayUpdate(unittest.TestCase):
         run("--target", str(self.repo), "--modules", "")
         agents = self.repo / "AGENTS.md"
         agents.write_text(agents.read_text().replace("## Code Style", "## Code Style\n\nOwner's own rule.", 1))
-        self.kit_edit("AGENTS.md", "## Git Workflow", "## Git Workflow\n\nNew kit rule.")
+        self.kit_edit("AGENTS.md", "## Review guidelines", "## Review guidelines\n\nNew kit rule.")
         self.assertEqual(run("--target", str(self.repo), "--update"), 0)
         text = agents.read_text()
         self.assertIn("Owner's own rule.", text)
@@ -255,9 +329,74 @@ class SpecCheckWithoutSpecTool(unittest.TestCase):
         self.assertIn("src/Note.cs", out)
         self.assertIn("verification.md is missing", out)
         self.plan(["src/Order.cs", "src/Note.cs"])
-        (self.repo / "changes/add-note/verification.md").write_text("# Verification\n\nVerdict: PASS\n")
+        self.verify()
         code, out = self.check()
         self.assertEqual(code, 0, out)
+
+    def verify(self):
+        """Commit everything, then record a passing verdict on that commit."""
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "work")
+        sha = git(self.repo, "rev-parse", "HEAD").strip()
+        (self.repo / "changes/add-note/verification.md").write_text(f"# Verification\n\nVerdict: PASS\n\nVerified at: {sha}\n")
+
+    def test_code_changed_after_the_verdict_fails(self):
+        (self.repo / "src/Order.cs").write_text("class Order { string Note; }\n")
+        self.plan(["src/Order.cs"])
+        self.verify()
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "verdict")
+        self.assertEqual(self.check()[0], 0)
+        (self.repo / "src/Order.cs").write_text("class Order { string Notes; }\n")
+        code, out = self.check()
+        self.assertEqual(code, 1, "uncommitted")
+        self.assertIn("changed after the verifier's verdict", out)
+        git(self.repo, "commit", "-q", "-am", "late edit")
+        self.assertEqual(self.check()[0], 1, "committed")
+        self.verify()
+        self.assertEqual(self.check()[0], 0)
+
+    def test_naming_the_migrations_folder_covers_its_files(self):
+        migration = self.repo / "Shop.Api/Migrations/20260102030405_AddNote.cs"
+        migration.parent.mkdir(parents=True, exist_ok=True)
+        migration.write_text("class AddNote {}\n")
+        self.plan(["src/Order.cs"])
+        self.verify()
+        self.assertIn("20260102030405_AddNote.cs", self.check()[1])
+        self.plan(["Shop.Api/Migrations/"])
+        self.verify()
+        self.assertEqual(self.check()[0], 0, self.check()[1])
+
+    def bug_fix(self, test):
+        """A fix/ branch: failing test committed first, then the fix, then the record and the verdict."""
+        git(self.repo, "switch", "-q", "-c", "fix/note")
+        (self.repo / test).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo / test).write_text("class NoteTests {}\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "failing test")
+        sha = git(self.repo, "rev-parse", "HEAD").strip()
+        (self.repo / "src/Order.cs").write_text("class Order { string Note; }\n")
+        self.plan(["src/Order.cs", test])
+        (self.repo / "changes/add-note/failing-test.md").write_text(f"Commit: {sha}\n\nTest files:\n- `{test}`\n")
+        self.verify()
+        return self.check()
+
+    def test_bug_fix_with_a_flat_test_project(self):
+        code, out = self.bug_fix("Shop.Tests/NoteTests.cs")
+        self.assertEqual(code, 0, out)
+
+    def test_bug_fix_with_a_tests_folder(self):
+        (self.repo / "tests").mkdir()
+        write_profile(self.repo, tests=["tests/"])
+        git(self.repo, "commit", "-q", "-am", "layout")
+        git(self.repo, "branch", "-f", "main")
+        code, out = self.bug_fix("tests/Shop.Domain.UnitTests/NoteTests.cs")
+        self.assertEqual(code, 0, out)
+
+    def test_bug_fix_test_outside_the_test_folders_fails(self):
+        code, out = self.bug_fix("src/NoteTests.cs")
+        self.assertEqual(code, 1)
+        self.assertIn("outside the test folders", out)
 
 
 class SpecCheckWithOpenSpec(unittest.TestCase):
@@ -282,9 +421,59 @@ class SpecCheckWithOpenSpec(unittest.TestCase):
         result = subprocess.run(["scripts/spec-check.sh"], cwd=repo, capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertIn("verification.md is missing", result.stderr)
-        (folder / "verification.md").write_text("Verdict: PASS WITH MANUAL CHECKS\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "work")
+        sha = git(repo, "rev-parse", "HEAD").strip()
+        (folder / "verification.md").write_text(f"Verdict: PASS WITH MANUAL CHECKS\nVerified at: {sha}\n")
         result = subprocess.run(["scripts/spec-check.sh"], cwd=repo, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class Scripts(unittest.TestCase):
+    """The checks read their paths from repo-profile.json."""
+
+    def setUp(self):
+        self.repo = new_repo()
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
+        run("--target", str(self.repo), "--spec", "none", "--agents", "codex", "--modules", "mutation")
+        self.commit("setup")
+        git(self.repo, "switch", "-q", "-c", "work")
+
+    def commit(self, message):
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", message)
+
+    def script(self, name, **env):
+        result = subprocess.run([f"scripts/{name}"], cwd=self.repo, capture_output=True, text=True, env={**os.environ, **env})
+        return result.returncode, result.stdout + result.stderr
+
+    def test_central_package_version_needs_approval(self):
+        (self.repo / "eng").mkdir()
+        (self.repo / "eng/Packages.props").write_text('<Project><ItemGroup>\n<PackageVersion Include="Moq" Version="5.0.0" />\n</ItemGroup></Project>\n')
+        code, out = self.script("protected-paths.sh")
+        self.assertEqual(code, 1)
+        self.assertIn("package: <PackageVersion Include=\"Moq\"", out)
+
+    def test_project_adds_protected_paths(self):
+        (self.repo / "infra").mkdir()
+        (self.repo / "infra/main.tf").write_text("x\n")
+        self.assertEqual(self.script("protected-paths.sh")[0], 0)
+        git(self.repo, "switch", "-q", "main")
+        write_profile(self.repo, protected=["infra/"])
+        git(self.repo, "commit", "-q", "-am", "protect infra")
+        git(self.repo, "switch", "-q", "work")
+        git(self.repo, "merge", "-q", "main")
+        self.assertEqual(self.script("protected-paths.sh")[0], 1)
+
+    def test_mutation_scope(self):
+        """An entity named ...Repository is checked unless mutation.skip says otherwise."""
+        write_profile(self.repo, mutation={"project": "Shop.Api", "folders": ["UseCases"], "skip": ["Shop.Api/UseCases/Data/*"]})
+        (self.repo / "Shop.Api/UseCases/Data").mkdir()
+        (self.repo / "Shop.Api/UseCases/Data/OrderStore.cs").write_text("class OrderStore {}\n")
+        (self.repo / "Shop.Api/UseCases/GitHubRepository.cs").write_text("class GitHubRepository {}\n")
+        code, out = self.script("mutation-check.sh", PATH="/usr/bin:/bin")
+        self.assertIn("  Shop.Api/UseCases/GitHubRepository.cs", out)
+        self.assertNotIn("OrderStore", out)
 
 
 if __name__ == "__main__":

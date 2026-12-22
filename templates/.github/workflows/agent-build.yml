@@ -1,6 +1,6 @@
 name: Agent build
 
-# Approved plan -> PR into main, and review fixes. See "Agent runs from issues" in AGENTS.md.
+# Approved plan -> PR into main, and review fixes. See "Agent runs from issues" in docs/sdlc.md.
 #   build: an agent user merges a plan PR (agent/<issue>-<slug>-plan -> agent/<issue>-<slug>). The build
 #          branch is updated from main, then Claude applies, verifies, reviews, finishes the change and opens the PR
 #          into main.
@@ -46,7 +46,7 @@ jobs:
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot') ||
       (github.event_name == 'pull_request_review' && startsWith(github.event.pull_request.head.ref, 'agent/') && github.event.pull_request.base.ref == 'main' && github.event.review.user.login != 'claude[bot]')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: scripts/agent_gate.py
@@ -88,7 +88,7 @@ jobs:
       TRIGGER: ${{ needs.gate.outputs.trigger }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.gate.outputs.build_branch }}
           fetch-depth: 0
@@ -135,7 +135,7 @@ jobs:
           gh issue comment "$PR" --repo "$GITHUB_REPOSITORY" --body \
             "<!-- agent-codex-round --> The agent is working through Codex's review ($RUN_URL)."
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         if: steps.merge.outputs.conflict != 'true'
         with:
           global-json-file: global.json
@@ -174,7 +174,7 @@ jobs:
       - name: Claude
         id: claude
         if: steps.merge.outputs.conflict != 'true'
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         env:
           CLAUDE_BRANCH: ${{ env.BUILD_BRANCH }}
           # Ending the turn ends a headless run, so nothing may wait in the background: a command that
@@ -230,7 +230,7 @@ jobs:
 
       - name: Keep the transcript for 7 days
         if: always() && steps.transcript.outputs.file != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agent-transcript-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.transcript.outputs.file }}

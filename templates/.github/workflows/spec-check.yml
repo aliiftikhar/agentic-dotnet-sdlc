@@ -1,21 +1,26 @@
 name: Spec check
 
-# Code changes need a change folder with a plan, and every changed file must be named in it (see "Specs and Workflows" in AGENTS.md).
-# Add the `no-spec` label to skip it.
+# Code changes need a change folder with a plan, and every changed file must be named in it (see "Specs and Workflows" in docs/sdlc.md).
+# The repo owner adds the `no-spec` label to skip it. Dependabot's own pull requests skip it too: nobody plans them.
 on:
   pull_request:
     branches:
       - main
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
+permissions:
+  contents: read
+
 jobs:
   spec-check:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-spec') }}
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-spec') && github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Check the spec and plan match the diff

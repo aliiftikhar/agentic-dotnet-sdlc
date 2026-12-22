@@ -1,35 +1,30 @@
 #!/bin/bash
-# Spec check for this branch (compared with origin/main). See "Specs and Workflows" in AGENTS.md.
+# Spec check for this branch (compared with origin/main). See "Specs and Workflows" in docs/sdlc.md.
 # Where change folders live and what they hold comes from scripts/change-layout.sh.
 # 1. Code changes must come with a change folder changed on the same branch, active ($CHANGES_DIR/<name>/)
 #    or archived ($ARCHIVE_DIR/<date>-<name>/), holding $REQUIRED_DOCS (with OpenSpec, also at least
-#    one specs/<capability>/spec.md), and a verification.md from the verifier agent with a passing verdict.
+#    one specs/<capability>/spec.md), and a verification.md from the verifier agent with a passing verdict,
+#    given at a commit on the branch (Verified at:) with no code change after it.
 # 2. Plan matches diff: every changed file must be named in $PLAN_DOCS.
 #    Files named there but not changed are listed as a warning.
 # 3. Bug fixes (branches named fix/): each change folder has a failing-test.md. Its Commit: is on the
 #    branch, comes before any production code change, changed only tests and the change folder, and the
-#    recorded test files haven't changed since; or it says Commit: none with a Reason: line. See "Bug fixes" in AGENTS.md.
-# 4. UI changes (files matching UI_FILES below): each change folder has a screenshots.md
+#    recorded test files haven't changed since; or it says Commit: none with a Reason: line. See "Bug fixes" in docs/sdlc.md.
+# 4. UI changes (files matching ui.files in repo-profile.json): each change folder has a screenshots.md
 #    from scripts/ui-screenshots.sh whose images exist, taken at a commit on the branch with no UI change
-#    after it; or it says Screenshots: none with a Reason: line. See "UI changes" in AGENTS.md.
+#    after it; or it says Screenshots: none with a Reason: line. See "UI changes" in docs/sdlc.md.
 # 5. UI changes also need a mockups.md from scripts/ui-mockups.sh, first committed before the first commit
 #    that changes a UI file, linking at least one mock-up, whose images exist and with a PNG pair for every mockups/*.html; or it says
-#    Mock-up: none with a Reason: line. See "UI changes" in AGENTS.md.
+#    Mock-up: none with a Reason: line. See "UI changes" in docs/sdlc.md.
 
-# --- Configure for your repository -------------------------------------------------
-# UI files (shell patterns) that need a mock-up and screenshots, and paths inside them to skip.
-# kit:if ui
-UI_FILES='<SharedUiProject>/*.razor <SharedUiProject>/*.css <WebProject>/*.razor <WebProject>/*.css'
-# kit:else
-UI_FILES=''   # no UI mock-up and screenshot checks installed
-# kit:end
-UI_SKIP='*/wwwroot/lib/* */wwwroot/bootstrap/*'
-# -----------------------------------------------------------------------------------
+# UI files (ui.files) and test folders (tests) come from repo-profile.json.
 
 set -u
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
 . scripts/change-layout.sh
+profile=$(python3 -I scripts/repo_profile.py --shell) || exit 1
+eval "$profile"   # P_... from repo-profile.json
 
 base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null)
 if [ -z "$base" ]; then
@@ -41,6 +36,18 @@ changed=$( { git diff --name-only --no-renames "$base"; git ls-files --others --
 
 # The spec tool's own files and the change folders don't need to be planned.
 set -f; tool_files=($TOOL_FILES); set +f
+# Reads paths; prints those outside the test folders and the change folders.
+outside_tests() {
+  local file folder
+  while read -r file; do
+    [ -z "$file" ] && continue
+    for folder in "$CHANGES_DIR/" "${P_TESTS[@]}"; do
+      case "$file" in "$folder"*) continue 2 ;; esac
+    done
+    echo "$file"
+  done
+}
+
 is_tool_file() {
   local pattern
   for pattern in "${tool_files[@]}"; do
@@ -57,6 +64,8 @@ if [ -z "$code_changes" ]; then
   echo "Spec check: no code changes outside the spec artifacts; nothing to check."
   exit 0
 fi
+
+main_ref=$(git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)
 
 change_dirs=$( { grep -E "^$CHANGES_DIR/[^/]+/" <<<"$changed" | { if [ -n "$ARCHIVE_DIR" ]; then grep -v "^$ARCHIVE_DIR/"; else cat; fi; } \
     | grep -oE "^$CHANGES_DIR/[^/]+/"
@@ -83,11 +92,29 @@ for dir in $change_dirs; do
     failed=1
   fi
   if [ ! -f "${dir}verification.md" ]; then
-    echo "Spec check failed: ${dir}verification.md is missing. Start the verifier agent with the change name (see \"Specs and Workflows\" in AGENTS.md)." >&2
+    echo "Spec check failed: ${dir}verification.md is missing. Start the verifier agent with the change name (see \"Specs and Workflows\" in docs/sdlc.md)." >&2
     failed=1
   elif ! grep -qxE 'Verdict: (PASS|PASS WITH MANUAL CHECKS)' "${dir}verification.md"; then
     echo "Spec check failed: ${dir}verification.md has no passing verdict (Verdict: PASS or Verdict: PASS WITH MANUAL CHECKS). Fix the gaps it lists and run the verifier again." >&2
     failed=1
+  else
+    sha=$(grep -m1 -E '^Verified at:' "${dir}verification.md" | sed -E 's/^Verified at: *//; s/[ `].*//')
+    if [ -z "$sha" ] || ! git cat-file -e "$sha^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$sha" HEAD; then
+      echo "Spec check failed: the Verified at: commit in ${dir}verification.md ('$sha') is not on this branch. Run the verifier again (also after a rebase)." >&2
+      failed=1
+    else
+      # ^main leaves out main's own commits, which a CI merge commit brings in.
+      later=$( { git log --no-merges --name-only --format= "$sha..HEAD" "^$main_ref"
+                 git diff --name-only --no-renames HEAD
+                 git ls-files --others --exclude-standard; } | sort -u | while read -r file; do
+        [ -n "$file" ] && ! is_tool_file "$file" && echo "$file"
+      done)
+      if [ -n "$later" ]; then
+        echo "Spec check failed: these files changed after the verifier's verdict in ${dir}verification.md; commit them and run the verifier again:" >&2
+        sed 's/^/  /' <<<"$later" >&2
+        failed=1
+      fi
+    fi
   fi
   for doc in $PLAN_DOCS; do
     plan_files="$plan_files $dir$doc"
@@ -101,8 +128,15 @@ planned=$(printf '%s\n' "$plan_text" \
   | sed 's|^\./||' | sort -u)
 
 # A full path counts whatever its extension, so `MyApi/Dockerfile` works; a bare name like `Program.cs` needs a known one.
+# A migration's file name has a timestamp nobody can plan, so naming the migrations folder covers the files in it.
 is_planned() {
   grep -qF -- "$1" <<<"$plan_text" && return 0
+  if [ -n "$P_MIGRATIONS_PROJECT" ]; then
+    case "$1" in
+      "$P_MIGRATIONS_PROJECT/$P_MIGRATIONS_FOLDER/"*)
+        grep -qF -- "$P_MIGRATIONS_PROJECT/$P_MIGRATIONS_FOLDER" <<<"$plan_text" && return 0 ;;
+    esac
+  fi
   while read -r path; do
     [ -z "$path" ] && continue
     case "$1" in
@@ -142,15 +176,12 @@ if [ -n "$not_changed" ]; then
 fi
 
 # UI changes need screenshots of the changed pages, taken after the last UI change on the branch.
-# Split the patterns without expanding them against the files in the repo.
-set -f; ui_files=($UI_FILES); ui_skip=($UI_SKIP); set +f
 is_ui_file() {
   local pattern
-  [ -z "$UI_FILES" ] && return 1
-  for pattern in "${ui_skip[@]}"; do
+  for pattern in ${P_UI_SKIP[@]+"${P_UI_SKIP[@]}"}; do
     case "$1" in $pattern) return 1 ;; esac
   done
-  for pattern in "${ui_files[@]}"; do
+  for pattern in ${P_UI_FILES[@]+"${P_UI_FILES[@]}"}; do
     case "$1" in $pattern) return 0 ;; esac
   done
   return 1
@@ -161,11 +192,10 @@ ui_changes=$(while read -r file; do
 done <<<"$code_changes")
 
 if [ -n "$ui_changes" ]; then
-  main_ref=$(git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)
   for dir in $change_dirs; do
     record="${dir}screenshots.md"
     if [ ! -f "$record" ]; then
-      echo "Spec check failed: this branch changes UI files but $record is missing. Run scripts/ui-screenshots.sh <change-name> <routes> for the pages the change affects, or write Screenshots: none with a Reason: line (see \"UI changes\" in AGENTS.md)." >&2
+      echo "Spec check failed: this branch changes UI files but $record is missing. Run scripts/ui-screenshots.sh <change-name> <routes> for the pages the change affects, or write Screenshots: none with a Reason: line (see \"UI changes\" in docs/sdlc.md)." >&2
       failed=1
       continue
     fi
@@ -220,7 +250,7 @@ if [ -n "$ui_changes" ]; then
   for dir in $change_dirs; do
     record="${dir}mockups.md"
     if [ ! -f "$record" ]; then
-      echo "Spec check failed: this branch changes UI files but $record is missing. Draw the page with scripts/ui-mockups.sh and commit it with the proposal, before the code, or write Mock-up: none with a Reason: line (see \"UI changes\" in AGENTS.md)." >&2
+      echo "Spec check failed: this branch changes UI files but $record is missing. Draw the page with scripts/ui-mockups.sh and commit it with the proposal, before the code, or write Mock-up: none with a Reason: line (see \"UI changes\" in docs/sdlc.md)." >&2
       failed=1
       continue
     fi
@@ -268,7 +298,7 @@ if [[ "$branch" == fix/* ]]; then
   for dir in $change_dirs; do
     record="${dir}failing-test.md"
     if [ ! -f "$record" ]; then
-      echo "Spec check failed: $branch is a bug fix branch but $record is missing. Write the test that reproduces the bug, commit it on its own, and record it there (see \"Bug fixes\" in AGENTS.md)." >&2
+      echo "Spec check failed: $branch is a bug fix branch but $record is missing. Write the test that reproduces the bug, commit it on its own, and record it there (see \"Bug fixes\" in docs/sdlc.md)." >&2
       failed=1
       continue
     fi
@@ -286,16 +316,16 @@ if [[ "$branch" == fix/* ]]; then
       continue
     fi
     in_commit=$(git diff-tree --no-commit-id --name-only -r "$commit")
-    outside=$(grep -vE "^[^/]+Tests/|^$CHANGES_DIR/" <<<"$in_commit")
+    outside=$(outside_tests <<<"$in_commit")
     if [ -n "$outside" ]; then
-      echo "Spec check failed: the failing-test commit $commit also changes files outside the test projects; commit the test on its own, before the fix:" >&2
+      echo "Spec check failed: the failing-test commit $commit also changes files outside the test folders (tests in repo-profile.json); commit the test on its own, before the fix:" >&2
       sed 's/^/  /' <<<"$outside" >&2
       failed=1
     fi
     # Compare from where the failing-test commit left main, not from $base: in CI, HEAD is a merge with
     # the latest main, and main's own newer changes aren't part of this branch.
     commit_base=$(git merge-base "$commit" origin/main 2>/dev/null || git merge-base "$commit" main 2>/dev/null)
-    before=$(git diff --name-only --no-renames "$commit_base" "$commit^" 2>/dev/null | grep -vE "^[^/]+Tests/|^$CHANGES_DIR/")
+    before=$(git diff --name-only --no-renames "$commit_base" "$commit^" 2>/dev/null | outside_tests)
     if [ -n "$before" ]; then
       echo "Spec check failed: production code changed before the failing-test commit $commit; the test must come first:" >&2
       sed 's/^/  /' <<<"$before" >&2

@@ -40,17 +40,17 @@ Issue ──label agent:plan──▶ plan run ──▶ plan PR (agent/<n>-<slu
 | `templates/scripts/agent_gate.py`, `templates/scripts/tests/test_agent_gate.py` | Decides from the GitHub event whether a run starts, and what it works on |
 | `templates/scripts/cost_report.py` | `--record-ci`: a run records its own token usage in the change's `ci-usage.jsonl`; the report shows those lines as "Claude Code (CI)" rows |
 | `templates/scripts/protected-paths.sh` | Also flags new or changed NuGet packages, which need `protected-ok` |
-| `templates/docs/threat-model.md` | What could go wrong with agents in your repo, and what stops it; the policy review checks harness changes against it |
+| `templates/docs/agent-threat-model.md` | What could go wrong with agents in your repo, and what stops it; the policy review checks harness changes against it |
 
 ## Setup
 
-1. Copy the files above and the "Agent runs from issues" section of `templates/AGENTS.md`. In `frame.md`, replace `<ApiProject>`.
+1. Copy the files above and the "Agent runs from issues" section of `templates/docs/sdlc.md`.
 2. Run `claude setup-token` in a terminal and add the token as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs use your Claude subscription.
 3. Install the Claude GitHub App on the repo (github.com/apps/claude, only this repository). Don't use `/install-github-app`: it adds its own workflow.
 4. Create the `agent:plan` label.
 5. Create a fine-grained personal access token for this repo only, with pull requests read and write and an expiry, and add it as `CODEX_REVIEW_TOKEN`. Without it, runs still work but you ask Codex for reviews yourself.
 6. Optional repo variables: `AGENT_USERS` (comma-separated logins allowed to label and approve; the repo owner when unset) and `AGENT_MAX_CODEX_ROUNDS` (default 3).
-7. Fill in `docs/threat-model.md` for your repo, then try a small, clearly scoped issue first.
+7. Fill in `docs/agent-threat-model.md` for your repo, then try a small, clearly scoped issue first.
 
 ## Why it's shaped this way
 
@@ -59,7 +59,7 @@ Issue ──label agent:plan──▶ plan run ──▶ plan PR (agent/<n>-<slu
 - **One run per issue.** GitHub keeps only one waiting run per concurrency group and drops the others, so each run handles every comment that has no reply yet, not just the one that started it.
 - **Draft first, ready when the checks pass.** A PR that exists from the first commit shows the build as it goes and gives a stuck build somewhere to be continued from. The spec and mutation checks gate `gh pr ready` instead of `gh pr create`, so "ready" still means they pass.
 - **The PR's state decides the run, not the comment.** Draft means the build isn't finished, so a comment resumes it; ready means a comment asks for a fix. To steer it, change the state: mark the PR ready for a fix only, or convert it back to draft to have the build finished.
-- **Same rules as local.** The prompts point at `AGENTS.md` rather than repeating it, so one change to the rules covers both ways of working.
+- **Same rules as local.** The prompts point at `AGENTS.md` and `docs/sdlc.md` rather than repeating it, so one change to the rules covers both ways of working.
 
 ## Lessons learned
 

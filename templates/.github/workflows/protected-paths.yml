@@ -1,21 +1,26 @@
 name: Protected paths
 
 # Changes to CI, git hooks, agent settings and hooks, scripts and migrations need the repo owner's approval
-# (see "Git Workflow" in AGENTS.md). The owner adds the `protected-ok` label to skip it.
+# (see "Branches, pull requests and protected paths" in docs/sdlc.md). The owner adds the `protected-ok` label to skip it.
 on:
   pull_request:
     branches:
       - main
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
+permissions:
+  contents: read
+
 jobs:
   protected-paths:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'protected-ok') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Check for changes to protected paths

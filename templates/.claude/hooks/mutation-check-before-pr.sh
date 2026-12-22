@@ -1,7 +1,7 @@
 #!/bin/bash
 # Claude Code PreToolUse hook for `gh pr create` and `gh pr ready`: runs the mutation check first and
-# blocks opening the PR, or marking a draft ready, until every mutant in changed UseCases/Services/Models
-# code is killed. A draft (`gh pr create --draft`) opens without it; `gh pr ready` runs it.
+# blocks opening the PR, or marking a draft ready, until every mutant in changed code it covers
+# is killed. A draft (`gh pr create --draft`) opens without it; `gh pr ready` runs it.
 # `if` in settings.json is best-effort and also fires on commands with $VAR, $(...) or pipes,
 # so skip unless this Bash call really runs one of them.
 input=$(cat)

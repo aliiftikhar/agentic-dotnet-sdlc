@@ -1,6 +1,6 @@
 {
   "name": "agentic-dotnet-sdlc",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "repository": "https://github.com/aliiftikhar/agentic-dotnet-sdlc",
   "options": {
     "spec": {
@@ -21,7 +21,6 @@
       ]
     },
     "modules": {
-      "usecase-pattern": "Architecture tests and skills for a use-case (vertical slice) API: create-usecase, model-change, handler-tests",
       "mutation": "Mutation check (Stryker.NET) on changed code before every PR",
       "ui": "UI mock-ups with the proposal and screenshots after the build (Blazor/Razor web UI)",
       "migrations": "EF Core migrations only from the EF tool, checked in CI",
@@ -30,7 +29,6 @@
       "agent-runs": "Agent runs from labelled GitHub issues (plan PR, build PR, fix runs) with claude-code-action"
     },
     "default_modules": [
-      "usecase-pattern",
       "mutation",
       "ui",
       "migrations",
@@ -73,36 +71,12 @@
       "when": "claude & mutation"
     },
     {
-      "path": ".claude/skills/create-usecase",
-      "when": "claude & usecase-pattern"
-    },
-    {
-      "path": ".claude/skills/model-change",
-      "when": "claude & usecase-pattern"
-    },
-    {
-      "path": ".claude/skills/handler-tests",
-      "when": "claude & usecase-pattern"
-    },
-    {
       "path": ".claude/skills/change-plan",
       "when": "claude & none"
     },
     {
       "path": ".claude/skills/change-apply",
       "when": "claude & none"
-    },
-    {
-      "path": ".agents/skills/create-usecase/**",
-      "when": "usecase-pattern"
-    },
-    {
-      "path": ".agents/skills/model-change/**",
-      "when": "usecase-pattern"
-    },
-    {
-      "path": ".agents/skills/handler-tests/**",
-      "when": "usecase-pattern"
     },
     {
       "path": ".agents/skills/change-plan/**",
@@ -115,11 +89,6 @@
     {
       "path": "openspec/**",
       "when": "openspec"
-    },
-    {
-      "path": "tests/ArchitectureTests.cs",
-      "when": "usecase-pattern",
-      "dest": "{test_project}/Architecture/ArchitectureTests.cs"
     },
     {
       "path": "tests/stryker-config.json",
@@ -137,6 +106,10 @@
     {
       "path": "scripts/ui-*",
       "when": "ui"
+    },
+    {
+      "path": ".github/workflows/migration-check.yml",
+      "when": "migrations"
     },
     {
       "path": "scripts/migration-check.sh",
@@ -203,19 +176,27 @@
     }
   ],
   "placeholders": {
-    "Solution": "solution file name without .sln/.slnx",
-    "ApiProject": "API project folder",
-    "WebProject": "web (host) project folder",
-    "SharedUiProject": "project holding shared Razor components and CSS",
-    "UiProject": "main UI project folder, for the per-project AGENTS.md list",
-    "AdminProject": "admin app project folder (remove its rules if there is none)",
-    "UnitTestProject": "unit test project folder",
-    "TestProject": "test project folder used in examples (usually the unit test project)",
-    "RootNamespace": "API root namespace",
-    "UnitTestNamespace": "unit test root namespace",
-    "RepositoriesFolder": "folder holding repository classes",
-    "AnyPublicTypeInApiProject": "any public type in the API project, for architecture tests",
-    "YourDbContext": "DbContext class name",
+    "UiProject": "folder of the project whose stylesheets the mock-up starter page uses",
     "EfCoreVersion": "dotnet-ef tool version matching your EF Core packages"
+  },
+  "retired_modules": {
+    "usecase-pattern": {
+      "why": "how use cases are written belongs to the repository (its AGENTS.md or standards), not to the kit",
+      "paths": [
+        ".claude/skills/create-usecase",
+        ".claude/skills/model-change",
+        ".claude/skills/handler-tests",
+        ".agents/skills/create-usecase",
+        ".agents/skills/model-change",
+        ".agents/skills/handler-tests",
+        "**/Architecture/ArchitectureTests.cs"
+      ]
+    }
+  },
+  "from_profile": {
+    "MigrationsFolder": "migrations.project and migrations.folder",
+    "MutationProjectFile": "the .csproj in mutation.project",
+    "UnitTestProjectFile": "the .csproj in unitTests",
+    "MutationFolders": "mutation.folders, as Stryker patterns"
   }
 }

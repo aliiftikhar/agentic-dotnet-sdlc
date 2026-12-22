@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: Checks a finished change against its plan (spec, design and tasks) with a fresh context, and writes verification.md with a verdict. Start it after apply and before policy review, giving it only the change name.
+description: Checks a finished change against its plan (spec, design and tasks) with a fresh context, and writes verification.md with a verdict. Start it last, after apply, the reviews and any screenshots, with everything committed, giving it only the change name.
 tools: Read, Grep, Glob, Bash, Write
 model: inherit
 ---

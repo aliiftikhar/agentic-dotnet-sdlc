@@ -1,6 +1,6 @@
 name: Agent plan
 
-# Issue -> plan PR. See "Agent runs from issues" in AGENTS.md.
+# Issue -> plan PR. See "Agent runs from issues" in docs/sdlc.md.
 #   start:  an agent user adds the agent:plan label to an issue an agent user opened. Creates
 #           agent/<issue>-<slug> (build branch) and agent/<issue>-<slug>-plan, and Claude opens a PR
 #           plan branch -> build branch with the plan.
@@ -43,7 +43,7 @@ jobs:
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot') ||
       (github.event_name == 'pull_request_review' && endsWith(github.event.pull_request.head.ref, '-plan') && startsWith(github.event.pull_request.base.ref, 'agent/') && github.event.review.user.type != 'Bot')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: scripts/agent_gate.py
@@ -83,7 +83,7 @@ jobs:
       PR: ${{ needs.gate.outputs.pr }}
       TRIGGER: ${{ needs.gate.outputs.trigger }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.gate.outputs.kind == 'start' && github.event.repository.default_branch || needs.gate.outputs.plan_branch }}
           fetch-depth: 0
@@ -103,7 +103,7 @@ jobs:
             git push origin "$PLAN_BRANCH"
           fi
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           global-json-file: global.json
 
@@ -137,7 +137,7 @@ jobs:
 
       - name: Claude
         id: claude
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         env:
           CLAUDE_BRANCH: ${{ env.PLAN_BRANCH }}
         with:

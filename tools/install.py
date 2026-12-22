@@ -10,17 +10,22 @@ lines that are kept only for some choices (`# kit:if mutation`, `<!-- kit:if ope
 `// kit:if claude`, then `kit:else` and `kit:end`); the marker lines themselves are never written.
 `--set Name=value` replaces `<Name>` in every file.
 
+The target needs a repo-profile.json first: where its tests, use cases, migrations and UI files are, and
+which of the kit's files it already has its own version of ("provides"). The setup skill writes it from
+what it finds in the repository; docs/repo-profile.md in the kit describes it.
+
 The target gets .agentic-sdlc.json with the kit version, the choices and a hash of every file as the
 kit wrote it. --update uses it: a file you never edited is replaced, a file you edited is merged
 three ways (the old kit's version, yours, the new kit's) with `git merge-file`, and conflicts are
-left in the file for you to resolve. A file that already existed before the first install is never
-overwritten: the kit's version goes next to it as <file>.kit-new for you to merge.
+left in the file for you to resolve; a file you deleted stays deleted. A file that already existed before
+the first install is never overwritten: the kit's version goes next to it as <file>.kit-new for you to
+merge, and an update offers it again only when the kit's version changed.
 
 Python 3.9+ and git, standard library only.
 """
 import argparse
-import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -77,6 +82,42 @@ def evaluate(expr, active, known):
     return False
 
 
+def load_profile(target):
+    """The target's repo-profile.json, checked by the same code its scripts use."""
+    spec = importlib.util.spec_from_file_location("repo_profile", Path(__file__).resolve().parent.parent
+                                                  / "templates" / "scripts" / "repo_profile.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.load(target)
+    except module.ProfileError as e:
+        raise KitError(f"{e} Write it before installing (docs/repo-profile.md in the kit).")
+
+
+def project_file(target, folder):
+    files = sorted(Path(target, folder).glob("*.csproj"))
+    if len(files) != 1:
+        raise KitError(f"repo-profile.json: {folder} should hold one .csproj file, found {len(files)}")
+    return files[0].name
+
+
+def profile_values(target, profile, modules):
+    """Placeholder values that follow from the profile (kit.json, from_profile)."""
+    for module in ("mutation", "migrations", "ui"):
+        if module in modules and module not in profile:
+            raise KitError(f"module '{module}' needs a \"{module}\" section in repo-profile.json")
+    values = {}
+    if "mutation" in modules:
+        mutation = profile["mutation"]
+        values["MutationProjectFile"] = project_file(target, mutation["project"])
+        values["UnitTestProjectFile"] = project_file(target, profile["unitTests"])
+        values["MutationFolders"] = '",\n      "'.join(f"**/{f.strip('/')}/**/*.cs" for f in mutation["folders"])
+    if "migrations" in modules:
+        migrations = profile["migrations"]
+        values["MigrationsFolder"] = f"{migrations['project'].rstrip('/')}/{migrations.get('folder', 'Migrations').strip('/')}"
+    return values
+
+
 def resolve_choices(kit, spec=None, agents=None, modules=None, without=None, previous=None):
     """The spec tool, agents and modules to install, checked against kit.json, with required modules added."""
     opts = kit["options"]
@@ -91,11 +132,13 @@ def resolve_choices(kit, spec=None, agents=None, modules=None, without=None, pre
     if not agents:
         raise KitError("choose at least one agent")
     if modules is None:
-        modules = prev.get("modules", opts["default_modules"])
+        modules = [m for m in prev.get("modules", opts["default_modules"]) if m not in kit.get("retired_modules", {})]
     elif modules == ["all"]:
         modules = list(opts["modules"])
     modules = [m for m in modules if m not in (without or [])]
     for module in modules:
+        if module in kit.get("retired_modules", {}):
+            raise KitError(f"module '{module}' is no longer part of the kit: {kit['retired_modules'][module]['why']}")
         if module not in opts["modules"]:
             raise KitError(f"unknown module '{module}'; choose from: {', '.join(opts['modules'])}")
     notes = []
@@ -271,9 +314,12 @@ def merge_three(ours_path, base_text, theirs_text):
         return result.stdout, result.returncode > 0
 
 
-def apply(target, rendered, previous_files, base_rendered, dry_run=False):
-    """Write the rendered kit into target. Returns a report: lists of paths by what happened."""
-    report = {k: [] for k in ("added", "updated", "unchanged", "merged", "conflicts", "kept_new", "removed", "kept_removed")}
+def apply(target, rendered, previous_files, base_rendered, dry_run=False, offered=None, keep=()):
+    """Write the rendered kit into target. Returns a report: lists of paths by what happened.
+    offered: files already offered as .kit-new, with the hash of the kit's version then.
+    keep: patterns of files that left the kit but stay in the repository as its own."""
+    report = {k: [] for k in ("added", "updated", "unchanged", "merged", "conflicts", "kept_new", "own", "deleted", "removed",
+                              "kept_removed", "left")}
     hashes = {}
     for dest, entry in sorted(rendered.items()):
         path = target / dest
@@ -281,6 +327,10 @@ def apply(target, rendered, previous_files, base_rendered, dry_run=False):
         hashes[dest] = new_hash
         have = current_digest(path)
         if have is None and not path.exists():
+            if dest in previous_files:
+                report["deleted"].append(dest)  # the owner deleted it: don't bring it back
+                hashes[dest] = previous_files[dest]
+                continue
             report["added"].append(dest)
             if not dry_run:
                 write_entry(path, entry)
@@ -302,6 +352,9 @@ def apply(target, rendered, previous_files, base_rendered, dry_run=False):
                 if entry[2]:
                     path.chmod(path.stat().st_mode | 0o111)
             continue
+        if dest not in previous_files and (offered or {}).get(dest) == new_hash:
+            report["own"].append(dest)  # offered before, and the kit's version hasn't changed since
+            continue
         # A file the kit didn't write, or no old version to merge with: leave it, put ours next to it.
         report["kept_new"].append(dest)
         if not dry_run and entry[0] == "file":
@@ -310,6 +363,10 @@ def apply(target, rendered, previous_files, base_rendered, dry_run=False):
         if dest in rendered:
             continue
         path = target / dest
+        if any(pattern_matches(pattern, dest) for pattern in keep):
+            if path.exists() or path.is_symlink():
+                report["left"].append(dest)
+            continue
         if current_digest(path) == old_hash:
             report["removed"].append(dest)
             if not dry_run:
@@ -398,7 +455,6 @@ def main(argv=None):
     parser.add_argument("--modules", help="comma-separated modules, or 'all'")
     parser.add_argument("--without", help="comma-separated modules to leave out")
     parser.add_argument("--projects", help="comma-separated project folders that get their own AGENTS.md")
-    parser.add_argument("--test-project", help="unit test project folder (default: the UnitTestProject value)")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="replace <NAME> everywhere")
     parser.add_argument("--update", action="store_true", help="apply this kit version to a repo that has it already")
     parser.add_argument("--dry-run", action="store_true", help="report what would change, write nothing")
@@ -437,14 +493,22 @@ def main(argv=None):
         choices, notes = resolve_choices(kit, args.spec, parse_list(args.agents), parse_list(args.modules),
                                          parse_list(args.without), previous)
         choices["projects"] = parse_list(args.projects) if args.projects is not None else previous.get("projects", [])
-        choices["test_project"] = args.test_project or previous.get("test_project") or values.get("UnitTestProject") or "tests"
-        rendered = render_kit(KIT, choices, values)
+        profile = load_profile(target)
+        choices["test_project"] = profile["unitTests"].rstrip("/")
+        derived = profile_values(target, profile, choices["modules"])
+        provides = profile.get("provides", [])
+        rendered = render_kit(KIT, choices, {**derived, **values})
+        provided = [d for d in rendered if any(pattern_matches(p, d) for p in provides)]
+        rendered = {d: e for d, e in rendered.items() if d not in provided}
+        retired = [p for m in previous.get("modules", []) for p in kit.get("retired_modules", {}).get(m, {}).get("paths", [])]
         base_rendered, base_dir = None, None
         if manifest:
             base_dir = old_kit(KIT, manifest["kit"].get("commit"))
             if base_dir:
-                base_rendered = render_kit(base_dir, previous, dict(manifest.get("values", {})))
-        report, hashes = apply(target, rendered, (manifest or {}).get("files", {}), base_rendered, args.dry_run)
+                base_rendered = render_kit(base_dir, previous, {**manifest.get("derived", {}), **manifest.get("values", {})})
+        offered = (manifest or {}).get("offered", {})
+        report, hashes = apply(target, rendered, (manifest or {}).get("files", {}), base_rendered, args.dry_run,
+                               offered, provides + retired)
         if base_dir:
             shutil.rmtree(base_dir, ignore_errors=True)
     except KitError as e:
@@ -453,21 +517,24 @@ def main(argv=None):
 
     ignored = update_gitignore(target, gitignore_lines(kit, choices), args.dry_run)
     left = placeholders_left(target, [d for d in rendered], list(kit.get("placeholders", {})))
-    # Files that were there before the kit aren't the kit's: later updates offer .kit-new again instead of merging.
+    # Files that were there before the kit aren't the kit's: an update offers .kit-new again when the kit's changed.
     files = dict(hashes)
-    for dest in report["kept_removed"] + report["kept_new"]:
+    for dest in report["kept_removed"] + report["kept_new"] + report["own"]:
         files.pop(dest, None)
+    offered = {dest: hashes[dest] for dest in report["kept_new"] + report["own"]}
     new_manifest = {
         "kit": {"name": kit["name"], "version": kit["version"], "commit": kit_commit(KIT), "repository": kit["repository"]},
         "options": choices,
         "values": values,
+        "derived": derived,
+        "offered": offered,
         "files": files,
     }
     if not args.dry_run:
         manifest_path.write_text(json.dumps(new_manifest, indent=2) + "\n")
 
     if args.json:
-        print(json.dumps({"choices": choices, "notes": notes, "report": report, "gitignore_added": ignored,
+        print(json.dumps({"choices": choices, "notes": notes, "report": report, "provided": provided, "gitignore_added": ignored,
                           "placeholders_left": left, "dry_run": args.dry_run}, indent=2))
         return 0
     print(("Would install" if args.dry_run else "Installed") + f" {kit['name']} {kit['version']} into {target}")
@@ -478,6 +545,9 @@ def main(argv=None):
         "added": "added", "updated": "updated (you hadn't edited them)", "merged": "merged with your edits",
         "conflicts": "MERGE CONFLICTS to resolve (look for <<<<<<< yours)",
         "kept_new": f"already existed: the kit's version is next to each as {NEW_SUFFIX}, merge it by hand",
+        "own": "yours: merged or kept at an earlier install, and the kit's version hasn't changed since",
+        "deleted": "deleted by you, so not brought back (remove its line from .agentic-sdlc.json to get it again)",
+        "left": "no longer part of the kit; left in place as your own files",
         "removed": "removed (no longer part of your choices)", "kept_removed": "no longer part of your choices, but you edited them: delete or keep by hand",
     }
     for key, label in labels.items():
@@ -485,6 +555,10 @@ def main(argv=None):
             print(f"\n{len(report[key])} {label}:")
             for dest in report[key]:
                 print(f"  {dest}")
+    if provided:
+        print(f"\n{len(provided)} not installed, because repo-profile.json says the repository provides them:")
+        for dest in sorted(provided):
+            print(f"  {dest}")
     if ignored:
         print(f"\n.gitignore: added {', '.join(ignored)}")
     if left:

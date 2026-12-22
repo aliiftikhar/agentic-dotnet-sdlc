@@ -1,27 +1,36 @@
 #!/bin/bash
-# Protected-paths check for this branch (compared with origin/main). See "Git Workflow" in AGENTS.md.
+# Protected-paths check for this branch (compared with origin/main). See "Branches, pull requests and protected paths" in docs/sdlc.md.
 # Agents change these paths only when the repo owner asked; the owner approves the PR with the
 # `protected-ok` label, which makes CI skip this check.
-# Keep this list in sync with the "ask" rules in .claude/settings.json (<ApiProject>/Migrations/ is a "deny"
-# rule there instead: migrations come only from `dotnet ef migrations add`).
-# An added or changed NuGet package (a PackageReference line in a .csproj) also needs protected-ok.
-# --- Configure for your repository -------------------------------------------------
+# The list below is the kit's own; the project adds its own paths under "protected" in repo-profile.json,
+# and the migrations folder is always included. Keep the "ask" rules in .claude/settings.json the same
+# (the migrations folder is a "deny" rule there: migrations come only from `dotnet ef migrations add`).
+# Entries are shell patterns matched against the start of each changed path.
+# A new or changed NuGet package (PackageReference in a .csproj, PackageVersion in a .props file) needs it too.
 protected=(
   .github/
   .githooks/
-  .claude/settings.json
-  .claude/hooks/
-  .claude/agents/
+  .claude/
   .codex/
-  .agents/agents/
+  .agents/
   scripts/
-  '<ApiProject>/Migrations/'
+  .config/dotnet-tools.json
+  dotnet-tools.json
+  global.json
+  .editorconfig
+  Directory.Build.props
+  Directory.Packages.props
+  repo-profile.json
+  docs/sdlc.md
 )
-# -----------------------------------------------------------------------------------
 
 set -u
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
+profile=$(python3 -I scripts/repo_profile.py --shell) || exit 1
+eval "$profile"   # P_... from repo-profile.json
+protected+=(${P_PROTECTED[@]+"${P_PROTECTED[@]}"})
+[ -n "$P_MIGRATIONS_PROJECT" ] && protected+=("$P_MIGRATIONS_PROJECT/$P_MIGRATIONS_FOLDER/")
 
 base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null)
 if [ -z "$base" ]; then
@@ -35,7 +44,7 @@ is_protected() {
   local path
   for path in "${protected[@]}"; do
     case "$1" in
-      "$path"*) return 0 ;;
+      $path*) return 0 ;;   # unquoted: entries are patterns
     esac
   done
   return 1
@@ -45,10 +54,10 @@ hits=$(while read -r file; do
   [ -n "$file" ] && is_protected "$file" && echo "$file"
 done <<<"$changed")
 
-# New or changed packages: + lines with <PackageReference in the .csproj diff (committed or not).
-packages=$( { git diff --no-renames -U0 "$base" -- '*.csproj'
-              git ls-files --others --exclude-standard -- '*.csproj' | while read -r f; do sed 's/^/+/' "$f"; done
-            } | grep -E '^\+[^+].*<PackageReference' | sed 's/^+[[:space:]]*//' )
+# New or changed packages: added lines naming one in the .csproj and .props diff (committed or not).
+packages=$( { git diff --no-renames -U0 "$base" -- '*.csproj' '*.props'
+              git ls-files --others --exclude-standard -- '*.csproj' '*.props' | while read -r f; do sed 's/^/+/' "$f"; done
+            } | grep -E '^\+[^+]*<(PackageReference|PackageVersion|GlobalPackageReference) ' | sed 's/^+[[:space:]]*//' )
 if [ -n "$packages" ]; then
   hits=$(printf '%s\n%s' "$hits" "$(sed 's/^/package: /' <<<"$packages")" | sed '/^$/d')
 fi

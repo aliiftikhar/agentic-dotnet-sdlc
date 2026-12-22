@@ -1,25 +1,27 @@
 #!/bin/bash
 # Mutation check for code changed on this branch (compared with origin/main or main).
-# Runs Stryker.NET only on changed files in the configured folders. Repository classes (*Repository.cs) are
-# skipped wherever they live: integration tests cover them, and Stryker runs the unit tests.
+# Runs Stryker.NET only on changed files in the folders under "mutation" in repo-profile.json. Files matching
+# mutation.skip (e.g. repository classes) are left out: integration tests cover them, and Stryker runs the unit tests.
 # Passes when every mutant in that changed code is killed: 0 survived and 0 uncovered. Not counted: mutants
 # of a property's default value (`{ get; set; } = string.Empty;`, `= [];`, `= new();`), which no test can usefully
 # catch, and log calls (ignore-methods in stryker-config.json).
-# Required before opening a PR that touches those folders (see AGENTS.md).
+# Required before opening a PR that touches those folders (see docs/sdlc.md).
 
 # Usage: scripts/mutation-check.sh [file ...]
 #   With files (paths from the repo root), checks only those of the changed files: quicker while fixing
 #   survivors. The full check (no arguments) is what the PR needs, and the hook runs it.
 
-# --- Configure for your repository -------------------------------------------------
-SOURCE_PROJECT='<ApiProject>'           # folder of the project Stryker mutates
-UNIT_TEST_PROJECT='<UnitTestProject>'   # folder containing stryker-config.json
-MUTATED_FOLDERS='UseCases|Services|Models'
-# -----------------------------------------------------------------------------------
-
 set -u
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
+profile=$(python3 -I scripts/repo_profile.py --shell) || exit 1
+eval "$profile"   # P_... from repo-profile.json
+SOURCE_PROJECT=$P_MUTATION_PROJECT
+UNIT_TEST_PROJECT=$P_UNIT_TESTS   # holds stryker-config.json
+if [ -z "$SOURCE_PROJECT" ]; then
+  echo "Mutation check: repo-profile.json has no \"mutation\" section, so there is nothing to say which code to check." >&2
+  exit 1
+fi
 dotnet_bin=$(command -v dotnet || echo /usr/local/share/dotnet/dotnet)
 
 base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null)
@@ -28,9 +30,19 @@ if [ -z "$base" ]; then
   exit 1
 fi
 
-source_regex=$(sed 's/\./\\./g' <<<"$SOURCE_PROJECT")
+in_scope() {
+  local pattern folder
+  case "$1" in *.cs) ;; *) return 1 ;; esac
+  for pattern in ${P_MUTATION_SKIP[@]+"${P_MUTATION_SKIP[@]}"}; do
+    case "$1" in $pattern) return 1 ;; esac
+  done
+  for folder in "${P_MUTATION_FOLDERS[@]}"; do
+    case "$1" in "$SOURCE_PROJECT/${folder%/}/"*) return 0 ;; esac
+  done
+  return 1
+}
 changed=$( { git diff --name-only --no-renames "$base"; git ls-files --others --exclude-standard; } \
-  | grep -E "^${source_regex}/(${MUTATED_FOLDERS})/.*\.cs$" | grep -vE 'Repository\.cs$' | sort -u )
+  | sort -u | while read -r file; do in_scope "$file" && [ -f "$file" ] && echo "$file"; done )
 # Whitespace-only changes (e.g. from scripts/format-check.sh --fix) change no behaviour, so they're skipped.
 changed=$(while read -r file; do
   [ -z "$file" ] && continue
@@ -51,7 +63,7 @@ if [ $# -gt 0 ] && [ -n "$changed" ]; then
   partial=1
 fi
 if [ -z "$changed" ]; then
-  echo "Mutation check: no changes in $SOURCE_PROJECT ($MUTATED_FOLDERS) apart from whitespace and repositories; nothing to check."
+  echo "Mutation check: no changes in $SOURCE_PROJECT (${P_MUTATION_FOLDERS[*]}) apart from whitespace and skipped files; nothing to check."
   exit 0
 fi
 

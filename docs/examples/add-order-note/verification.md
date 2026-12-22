@@ -2,6 +2,7 @@
 
 Verdict: PASS
 
+Verified at: 9b7e3d2f4c1a8e60b5d7c3f2a19e84d06b3c5a71
 Verified by: verifier agent (fresh context), 2026-11-10, diff 4f2a1c0..9b7e3d2
 
 ## Scenarios

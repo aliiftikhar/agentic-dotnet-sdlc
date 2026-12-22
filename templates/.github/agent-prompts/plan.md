@@ -13,7 +13,7 @@ them, and if the plan PR already exists, update it instead of opening another.
    Keep to the issue's scope and its "Out of scope" section.
 <!-- kit:end -->
 <!-- kit:if ui -->
-   For a UI change, draw the mock-ups as AGENTS.md "UI changes" says (`scripts/ui-mockups.sh`) and commit
+   For a UI change, draw the mock-ups as docs/sdlc.md "UI changes" says (`scripts/ui-mockups.sh`) and commit
    them in the change folder.
 <!-- kit:end -->
 <!-- kit:if openspec -->
@@ -29,7 +29,7 @@ them, and if the plan PR already exists, update it instead of opening another.
    - `Plan for #{{ISSUE}}.` and a link to the change folder on the branch.
    - **Summary:** what will change and why, in a few lines.
 <!-- kit:if ui -->
-   - **Mock-ups:** for UI changes, the images linked by commit SHA (see AGENTS.md); else "No UI change".
+   - **Mock-ups:** for UI changes, the images linked by commit SHA (see docs/sdlc.md); else "No UI change".
 <!-- kit:end -->
    - **Open questions:** numbered, each with the option you'd pick if nobody answers. "None" if none.
    - **Confidence:** high, medium or low, and why (unclear requirements, risky areas, missing tests).

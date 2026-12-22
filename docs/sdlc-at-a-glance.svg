@@ -62,9 +62,9 @@
     <text x="300" y="484">Strict spec validation</text><text x="300" y="506">Agent stops after the plan</text>
 
     <text x="564" y="376">Code and tests</text><text x="564" y="398">Bugs: failing test first,</text><text x="564" y="420">then locked</text>
-    <text x="564" y="484">Hooks: build, tests,</text><text x="564" y="506">format, architecture</text><text x="564" y="528">No commits to main</text>
+    <text x="564" y="484">Hooks: build, tests,</text><text x="564" y="506">format</text><text x="564" y="528">No commits to main</text>
 
-    <text x="828" y="376">Verifier verdict</text><text x="828" y="398">Security and data review</text><text x="828" y="420">UI screenshots</text>
+    <text x="828" y="376">Security and data review</text><text x="828" y="398">UI screenshots</text><text x="828" y="420">Verifier verdict, last</text>
     <text x="828" y="484">A second agent with fresh</text><text x="828" y="506">context checks the spec</text><text x="828" y="528">Plan must match the diff</text>
 
     <text x="1092" y="376">PR with the evidence</text><text x="1092" y="398">Cost of the change</text>

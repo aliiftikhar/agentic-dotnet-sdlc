@@ -1,6 +1,6 @@
 #!/bin/bash
 # Screenshots of the pages a UI change touches, as evidence for the verifier and the PR.
-# See "UI changes" in AGENTS.md.
+# See "UI changes" in docs/sdlc.md.
 #
 #   scripts/ui-screenshots.sh [--guest] [--append] [--wait <ms>] [--height <px>] <change-name> <route>...
 #       Screenshots of each route at 1280 and 390 wide, saved in
@@ -22,28 +22,43 @@
 # Only loads pages: never clicks or types.
 # Needs Chromium for Playwright once: npx playwright@1.64.1 install chromium
 
-# --- Configure for your repository -------------------------------------------------
+# The apps to start and the UI files come from "ui" in repo-profile.json.
+
 # Pin Playwright to a release at least two weeks old.
 PLAYWRIGHT="playwright@1.64.1"
-API_URL="http://localhost:<api port>"
-WEB_URL="http://localhost:<web port>"
-LOGIN_PATH="<sign-in path, e.g. /auth/login>"
-start_apps() {
-  # start_app <name> <project file> <url> <source folders whose changes the running app must be newer than>
-  start_app api '<ApiProject>/<ApiProject>.csproj' "$API_URL" '<ApiProject>'
-  start_app web '<WebProject>/<WebProject>.csproj' "$WEB_URL" '<WebProject>' '<SharedUiProject>'
-}
-# UI files (git pathspecs) that must be committed before taking screenshots
-UI_PATHSPECS=(':(glob)<SharedUiProject>/**/*.razor' ':(glob)<SharedUiProject>/**/*.css' ':(glob)<WebProject>/**/*.razor' ':(glob)<WebProject>/**/*.css' ':!:*/wwwroot/lib/*' ':!:*/wwwroot/bootstrap/*')
-# -----------------------------------------------------------------------------------
 
 set -u
 SESSION=".auth/ui-user.json"
 GUEST_SESSION=".auth/ui-guest.json"
+dotnet_bin=$(command -v dotnet || echo /usr/local/share/dotnet/dotnet)
 
 repo=$(git rev-parse --show-toplevel) || exit 1
 cd "$repo" || exit 1
 . scripts/change-layout.sh
+profile=$(python3 -I scripts/repo_profile.py --shell) || exit 1
+eval "$profile"   # P_... from repo-profile.json
+if [ ${#P_UI_APPS[@]} -eq 0 ]; then
+  echo "repo-profile.json lists no apps under ui.apps, so there is nothing to take screenshots of." >&2
+  exit 1
+fi
+WEB_URL=$P_UI_URL   # the last app listed serves the pages
+LOGIN_PATH=$P_UI_LOGIN_PATH
+# Settings the apps need to start locally; the environment wins.
+for setting in ${P_UI_ENV[@]+"${P_UI_ENV[@]}"}; do
+  setting_name=${setting%%=*}
+  [ -n "${!setting_name:-}" ] || export "$setting"
+done
+
+is_ui_file() {
+  local pattern
+  for pattern in ${P_UI_SKIP[@]+"${P_UI_SKIP[@]}"}; do
+    case "$1" in $pattern) return 1 ;; esac
+  done
+  for pattern in ${P_UI_FILES[@]+"${P_UI_FILES[@]}"}; do
+    case "$1" in $pattern) return 0 ;; esac
+  done
+  return 1
+}
 
 usage() {
   sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//' >&2
@@ -105,10 +120,18 @@ times = [os.path.getmtime(p) for p in (l.rstrip("\n") for l in sys.stdin) if os.
 print(int(max(times, default=0)))'
 }
 
-# start_app <name> <project> <url> <source folder>...
+start_apps() {
+  local line fields
+  for line in "${P_UI_APPS[@]}"; do
+    IFS=$'\t' read -ra fields <<<"$line"
+    start_app "${fields[@]}"
+  done
+}
+
+# start_app <name> <project> <url> <launch profile or -> <source folder>...
 start_app() {
-  name=$1 project=$2 url=$3
-  shift 3
+  name=$1 project=$2 url=$3 launch=$4
+  shift 4
   if is_up "$url"; then
     age=$(listener_age "${url##*:}")
     newest=$(newest_source "$@")
@@ -123,7 +146,9 @@ start_app() {
   set -- "$name" "$project" "$url"
   log="${TMPDIR:-/tmp}/ui-screenshots-$1.log"
   echo "Starting $1 on $3 (log: $log)..."
-  dotnet run --project "$2" --urls "$3" >"$log" 2>&1 &
+  launch_args=()
+  [ "$launch" != - ] && launch_args=(--launch-profile "$launch")
+  "$dotnet_bin" run --project "$2" ${launch_args[@]+"${launch_args[@]}"} --urls "$3" >"$log" 2>&1 &
   started_pids="$started_pids $!"
   started_ports="$started_ports ${3##*:}"
   for _ in $(seq 1 120); do
@@ -159,7 +184,7 @@ if [ ! -d "$dir" ]; then
 fi
 
 # The recorded commit must be what's on screen, so UI files must be committed first.
-dirty=$(git status --porcelain -- "${UI_PATHSPECS[@]}" | sed 's/^...//')
+dirty=$(git status --porcelain --untracked-files=all | sed 's/^...//' | while read -r file; do is_ui_file "$file" && echo "$file"; done)
 if [ -n "$dirty" ]; then
   echo "These UI files have uncommitted changes; commit them first, so screenshots.md records the commit they show:" >&2
   sed 's/^/  /' <<<"$dirty" >&2

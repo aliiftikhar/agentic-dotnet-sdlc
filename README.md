@@ -32,8 +32,10 @@ npx skills add aliiftikhar/agentic-dotnet-sdlc --skill agentic-sdlc-setup
 It looks at your solution, then asks you:
 - **Spec tool:** OpenSpec (recommended), or none (a plain `plan.md` per change);
 - **Agents:** Claude Code, Codex, or both;
-- **Modules:** mutation testing, UI mock-ups and screenshots, EF Core migrations, cost report, harness evals, agent runs from issues, use-case architecture tests. It recommends modules from your code;
-- **Project names**, if it isn't sure.
+- **Modules:** mutation testing, UI mock-ups and screenshots, EF Core migrations, cost report, harness evals, agent runs from issues. It picks the ones your code calls for and asks about the rest;
+- **Anything it couldn't find** in your `AGENTS.md`, your standards or the code.
+
+**It has no opinion on how your code is built.** Where use cases, services and tests go comes from your own `AGENTS.md` and standards; the few paths its scripts need go into `repo-profile.json` ([docs/repo-profile.md](docs/repo-profile.md)). For a new solution with standards to build on, set up [dotnet-engineering-standards](https://github.com/aliiftikhar/dotnet-engineering-standards) first, then this kit.
 
 Then it works on a `chore/agentic-sdlc-setup` branch: installs the kit, fills in your project names and commands, runs every build, test and check, and commits.
 
@@ -73,8 +75,9 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 
 | Path | What it is |
 |------|------------|
-| `templates/AGENTS.md` | Root instructions for every coding agent: code style, build/test/verify, mutation check, git workflow, migrations |
-| `templates/project-AGENTS.md` | Per-project conventions, architecture tests and **Code Review Rules** for the AI reviewer |
+| `templates/docs/sdlc.md` | The steps every change goes through, for every coding agent: plan, build, reviews, verifier, pull request, protected paths |
+| `templates/AGENTS.md` | Root instructions: a short section that points to `docs/sdlc.md`, code style, build and test commands. An existing `AGENTS.md` keeps its own rules and gets only that section |
+| `templates/project-AGENTS.md` | Per-project conventions and **Code Review Rules** for the AI reviewer |
 | `templates/CLAUDE.md` | `@AGENTS.md`, so Claude Code reads the same instructions as Codex, plus Claude hook notes |
 | `templates/.github/ISSUE_TEMPLATE/change-request.md` | Issue template for requirements with acceptance criteria |
 | `templates/.github/pull_request_template.md` | PR template: what changed, which agent made it, verification, mutation check, migration |
@@ -85,9 +88,8 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | Path | What it is |
 |------|------------|
 | `templates/.githooks/` | Block commits, merge commits and pushes to `main` |
-| `templates/.github/workflows/ci.yml` | Build every deployable project and run the unit tests on every PR |
+| `templates/.github/workflows/ci.yml` | Build what `repo-profile.json` lists and run the unit tests on every PR |
 | `templates/.claude/` | Claude Code hooks: build and test before finishing; mutation check before `gh pr create` |
-| `templates/tests/ArchitectureTests.cs` | Use cases don't import each other, every handler has tests, every endpoint requires auth |
 | `templates/scripts/mutation-check.sh`, `templates/tests/stryker-config.json`, `templates/.config/dotnet-tools.json` | Stryker.NET on changed code only; 0 surviving mutants required before a PR. `mutation-check.sh <file>...` checks single files while fixing; repository classes, property default values and log calls aren't counted |
 | `docs/enforced-checks.md` | How the layers fit together, setup steps, and lessons learned |
 
@@ -95,9 +97,9 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 
 | Path | What it is |
 |------|------------|
-| `templates/AGENTS.md` ("Specs and Workflows") | Every change goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec): propose, owner approval, apply, policy review, archive; `no-spec` for changes the owner exempts (since v4, a plain `plan.md` is the other choice) |
+| `templates/docs/sdlc.md` ("Specs and Workflows") | Every change goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec): propose, owner approval, apply, policy review, archive; `no-spec` for changes the owner exempts (since v4, a plain `plan.md` is the other choice) |
 | `templates/openspec/config.yaml` | Project context and rules OpenSpec adds to every proposal, design and task list |
-| `templates/.agents/skills/` | Skills for Codex and Claude Code: `policy-review` (security and personal data), `create-usecase`, `model-change`, `handler-tests` |
+| `templates/.agents/skills/` | Skills for Codex and Claude Code: `policy-review` (security and personal data) |
 | `templates/.claude/skills/` | Symlinks to the same skills, so Claude Code reads them too |
 | `templates/scripts/spec-check.sh`, `templates/.claude/hooks/spec-check-before-pr.sh`, `templates/.github/workflows/spec-check.yml` | Spec check: code changes need an OpenSpec change, and every changed file must be named in its plan |
 | `docs/spec-driven.md` | Setup, how a change goes through, how the spec check works, and lessons learned |
@@ -108,10 +110,10 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | Path | What it is |
 |------|------------|
 | `templates/.agents/agents/verifier.md`, `templates/.claude/agents/`, `templates/.codex/agents/` | A **verifier agent** with a fresh context checks the change against its spec, tasks and design and writes `verification.md`; the spec check needs a passing verdict |
-| `templates/AGENTS.md` ("Bug fixes"), `templates/.claude/hooks/protect-failing-test.sh` | **Failing-test-first bug fixes:** the reproducing test is committed first and locked while the fix is made |
+| `templates/docs/sdlc.md` ("Bug fixes"), `templates/.claude/hooks/protect-failing-test.sh` | **Failing-test-first bug fixes:** the reproducing test is committed first and locked while the fix is made |
 | `templates/scripts/ui-mockups.sh`, `templates/scripts/ui-mockup-template.html` | **UI mock-ups** drawn with the proposal, styled with the app's own CSS, desktop and phone |
 | `templates/scripts/ui-screenshots.sh` | **UI screenshots** of the changed routes after the build, signed in through a session the owner saved once; agents never type credentials |
-| `templates/scripts/spec-check.sh` | Now also checks the verifier verdict, the failing-test order and the UI mock-up and screenshot records |
+| `templates/scripts/spec-check.sh` | Now also checks the verifier verdict (and that no code changed after it), the failing-test order and the UI mock-up and screenshot records |
 | `templates/.editorconfig`, `templates/global.json`, `templates/scripts/format-check.sh` | **Format check** in the Stop hook and CI, with the SDK pinned |
 | `templates/.claude/settings.json`, `templates/scripts/protected-paths.sh`, `templates/.github/workflows/protected-paths.yml` | **Guards:** deny rules for merging, workflows and hook bypasses; protected paths that need the owner's `protected-ok` label |
 | `docs/verification.md` | Setup, how a change goes through now, why each piece is shaped this way, and lessons learned |
@@ -122,7 +124,7 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 |------|------------|
 | `templates/scripts/eval-run.sh`, `templates/scripts/eval_run.py` | **Eval runner:** gives real tasks from your repo to Claude Code or Codex in a history-free snapshot with no remote, through the normal flow, and scores six checks (committed on a branch, unit, spec, mutation, format, hidden answer-key tests); `--check` keeps tasks valid for free |
 | `templates/evals/` | Task format (`tasks/README.md`) and the smoke set (`sets/smoke.txt`) run after every harness change |
-| `templates/AGENTS.md` ("Evals") | When to run, who runs it (the owner), defaults for model and effort, and that agents never edit tasks or results |
+| `templates/docs/sdlc.md` ("Evals") | When to run, who runs it (the owner), defaults for model and effort, and that agents never edit tasks or results |
 | `docs/examples/evals/` | Three example tasks, one of each kind (remove, replay, bugfix) |
 | `docs/evals.md` | Setup, how a run works, why it's shaped this way, Codex and Claude Code specifics, and lessons learned |
 
@@ -140,7 +142,7 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 |------|------------|
 | `templates/scripts/cost-report.sh`, `templates/scripts/cost_report.py`, `templates/scripts/model-prices.json` | **Cost report:** tokens and estimated cost per step (plan, build, verify, policy review, archive, PR and review) and model for one change, from the local Claude Code and Codex logs; writes `cost.md` and the PR's Cost table |
 | `templates/scripts/tests/test_cost_report.py` | Tests for it, with made-up logs |
-| `templates/AGENTS.md` ("Cost report"), `templates/.github/pull_request_template.md` | Run it after archive and paste the table into the new Cost section; PR screenshots are now linked by commit SHA, so they keep working after the branch is deleted |
+| `templates/docs/sdlc.md` ("Cost report"), `templates/.github/pull_request_template.md` | Run it after archive and paste the table into the new Cost section; PR screenshots are now linked by commit SHA, so they keep working after the branch is deleted |
 | `docs/cost-report.md` | How it works, what it can't see, setup, and lessons from building it |
 
 ### v3: agent runs from issues
@@ -152,8 +154,8 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | `templates/scripts/agent_gate.py`, `templates/scripts/tests/test_agent_gate.py` | Who can start what, by GitHub login: agent users label and approve, write access starts resume runs on a draft and fixes on a ready PR, Codex only with findings, on a ready PR and within a round cap |
 | `templates/scripts/cost_report.py` | CI runs record their own usage (`ci-usage.jsonl`), shown as "Claude Code (CI)" rows |
 | `templates/scripts/protected-paths.sh` | New or changed NuGet packages need the owner's `protected-ok` |
-| `templates/scripts/migration-check.sh` | Agents create EF migrations only with `dotnet ef migrations add`: the check regenerates the new migration and fails on any difference, an edited old migration, a second migration or a model change with no migration; warns on data-losing operations. Runs in CI and the Stop hook |
-| `templates/docs/threat-model.md`, `templates/.agents/skills/policy-review/` | A threat model for agents in your repo; the policy review checks harness changes against it |
+| `templates/scripts/migration-check.sh` | Agents create EF migrations only with `dotnet ef migrations add`: the check regenerates the new migration and fails on any difference, an edited old migration, a second migration or a model change with no migration; warns on data-losing operations. Runs in its own CI workflow and the Stop hook |
+| `templates/docs/agent-threat-model.md`, `templates/.agents/skills/policy-review/` | A threat model for agents in your repo; the policy review checks harness changes against it |
 | `docs/agent-runs.md` | How a change goes through, setup (secrets, Claude app, label, Codex token), why it's shaped this way, measured costs and lessons learned |
 
 ### v3.5: comparing models in the evals
@@ -177,6 +179,18 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 | `templates/.agents/skills/change-plan/`, `change-apply/` | **No spec tool:** plan a change in `changes/<name>/plan.md` and apply it, checked by the same spec check and verifier |
 | `docs/install.md` | Quick start, the options, the installer, updates, and how templates mark lines per option |
 
+### v5: your code's rules stay yours
+
+| Path | What it is |
+|------|------------|
+| `templates/scripts/repo_profile.py`, `docs/repo-profile.md` | **`repo-profile.json`:** one file in your repository with the paths every script needs, checked before each use. Any layout works: `src/` and `tests/` folders, or projects at the root |
+| `templates/docs/sdlc.md` | The steps of a change, in one file the kit owns, instead of inside your `AGENTS.md` |
+| `plugin/skills/agentic-sdlc-setup/` | Reads your rules, linked standards and code first, and asks only what they don't answer |
+| `tools/install.py` | Never writes files your repository provides, brings back files you deleted or offers the same merge twice |
+| `templates/scripts/spec-check.sh` | The verifier runs last, and its verdict no longer counts once code changes after it. Dependabot's pull requests skip this check |
+
+The use-case module (MediatR skills and architecture tests) is gone: how use cases are written belongs to the repository. An update leaves its files in place as yours.
+
 ## Using it
 
 Install with the setup skill (see [Get started](#get-started)), or run `tools/install.py` yourself ([docs/install.md](docs/install.md)). Either way:
@@ -189,7 +203,7 @@ Install with the setup skill (see [Get started](#get-started)), or run `tools/in
 
 - More spec tools to choose from at install, starting with [GitHub Spec Kit](https://github.com/github/spec-kit)
 - Auto-merge for low-risk PRs, once written risk rules and a track record exist
-- A reusable CI workflow, and a NuGet package for the architecture checks
+- A reusable CI workflow
 
 ## License
 

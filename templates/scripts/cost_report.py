@@ -5,7 +5,7 @@ Reads Claude Code logs (~/.claude/projects/<repo>/) and Codex logs (~/.codex/ses
 work that belongs to the change (by branch, and by the change the plan and apply step markers name),
 splits it into steps, prices it from scripts/model-prices.json and writes cost.md in the change
 folder. Only model names, token counts, timestamps, branches and step markers are read: no
-conversation text reaches the report. Standard library only. See "Cost report" in AGENTS.md.
+conversation text reaches the report. Standard library only. See "Cost report" in docs/sdlc.md.
 """
 
 import argparse

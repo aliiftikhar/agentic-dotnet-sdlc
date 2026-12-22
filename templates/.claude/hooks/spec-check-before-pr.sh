@@ -7,11 +7,11 @@
 input=$(cat)
 if grep -q 'gh pr ready' <<<"$input"; then
   grep -q -- '--undo' <<<"$input" && exit 0
-  # The no-spec label is the owner's skip (see AGENTS.md); on `gh pr ready` it's already on the PR.
+  # The no-spec label is the owner's skip (see docs/sdlc.md); on `gh pr ready` it's already on the PR.
   gh pr view --json labels --jq '.labels[].name' 2>/dev/null | grep -qx no-spec && exit 0
 elif grep -q 'gh pr create' <<<"$input"; then
   grep -qE -- '--draft|[[:space:]]-d([[:space:]"]|$)' <<<"$input" && exit 0
-  # The no-spec label is the owner's skip (see AGENTS.md); CI honours it too.
+  # The no-spec label is the owner's skip (see docs/sdlc.md); CI honours it too.
   grep -qE '(--label|-l)[ =]+(\\?["'"'"'])?no-spec' <<<"$input" && exit 0
 else
   exit 0

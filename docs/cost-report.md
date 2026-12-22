@@ -41,7 +41,7 @@ That's a real medium-sized feature from a production .NET codebase (about 1,800 
 
 1. Copy `templates/scripts/cost-report.sh`, `cost_report.py`, `model-prices.json` and `tests/test_cost_report.py` into `scripts/`.
 2. Check the prices in `model-prices.json` against your provider's current rates and update the date.
-3. Add the workflow step and the "Cost report" section from `templates/AGENTS.md`, and the Cost section from the PR template.
+3. Add the workflow step and the "Cost report" section from `templates/docs/sdlc.md`, and the Cost section from the PR template.
 4. Run `python3 -m unittest discover scripts/tests`, then try it on a change you've already archived (`--branch` with its branch name).
 
 ## Lessons from building it
