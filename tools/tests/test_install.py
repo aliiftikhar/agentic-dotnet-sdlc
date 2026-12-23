@@ -146,8 +146,9 @@ class Kit(unittest.TestCase):
         self.assertIn("CHANGES_DIR=specs ", rendered["scripts/change-layout.sh"][1])
         self.assertIn("  .specify/\n", rendered["scripts/protected-paths.sh"][1])
         ask = json.loads(rendered[".claude/settings.json"][1])["permissions"]["ask"]
-        self.assertIn("Edit(/.specify/scripts/**)", ask)
-        self.assertNotIn("Edit(/.specify/**)", ask, "the skills write .specify/feature.json")
+        self.assertIn("Edit(/.specify/extensions/**)", ask)
+        for rule in ("Edit(/.specify/**)", "Edit(/.specify/*/**)"):
+            self.assertNotIn(rule, ask, "both also match .specify/feature.json, which the skills write")
         openspec, _ = install.resolve_choices(kit, "openspec", ["claude"], [])
         rendered = install.render_kit(KIT, openspec, {})
         self.assertIn("openspec/config.yaml", rendered)
