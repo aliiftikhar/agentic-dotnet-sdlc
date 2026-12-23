@@ -26,7 +26,7 @@ Then, in your repository, ask the agent: *"Set up the agentic SDLC kit in this r
 
 | Option | Choices | Default |
 |--------|---------|---------|
-| Spec tool | `openspec`: [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposals, specs that build up in `openspec/specs/`, needs Node.js · `none`: one `plan.md` per change in `changes/<name>/`, no extra tool | `openspec` |
+| Spec tool | `openspec`: [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposals, specs that build up in `openspec/specs/`, needs Node.js · `speckit`: [GitHub Spec Kit](https://github.com/github/spec-kit), one folder per change in `specs/<number>-<name>/`, needs [uv](https://docs.astral.sh/uv/) to set up · `none`: one `plan.md` per change in `changes/<name>/`, no extra tool | `openspec` |
 | Agents | `claude` (Claude Code), `codex` (Codex) | both |
 | Modules | `mutation`, `ui`, `migrations`, `cost-report`, `evals`, `agent-runs` | all |
 
@@ -35,6 +35,24 @@ How the code is built isn't an option: the kit reads that from your repository (
 The core is always installed: `docs/sdlc.md` (the steps of a change), `AGENTS.md` and `CLAUDE.md`, git hooks, CI, the format check, the spec check, the verifier agent, the policy review, protected paths and the threat model. Modules add the rest; the skill chooses `ui`, `migrations` and `mutation` from what it finds (no Razor files, no `ui`; no EF Core, no `migrations`).
 
 `python3 tools/install.py --list` shows every option, module and placeholder for the version you have.
+
+### With GitHub Spec Kit
+
+With `--spec speckit`, the flow is the same as with OpenSpec, and Spec Kit's own skills do the work inside it:
+
+| Step | You run (Claude Code; Codex uses `$`) | Spec Kit skills it runs | What it leaves in `specs/<number>-<name>/` |
+|------|------|------|------|
+| Plan | `/change-plan` | `speckit-specify`, `speckit-plan`, `speckit-tasks`, `speckit-analyze` | `spec.md`, `plan.md`, `tasks.md`, `analysis.md` |
+| You approve, once | | | |
+| Apply | `/change-apply` | `speckit-implement` | ticked tasks, and the code |
+| Verify | `verifier` subagent | | `verification.md` |
+
+- **Why the two wrapper skills:** Spec Kit's skills are made to be run one at a time, treat tests as optional and always write every design document. `change-plan` and `change-apply` run them in order with this kit's rules (one stop, tests in the plan, every file named), so you upgrade Spec Kit without patching it.
+- **One set of rules:** every Spec Kit skill reads `.specify/memory/constitution.md`. The kit's version only points to `AGENTS.md`, `docs/sdlc.md` and `change-plan`. If you already have a constitution, the setup keeps it and adds those three pointers.
+- **Optional steps** you can run yourself: `/speckit-clarify` (questions about the spec), `/speckit-checklist` (a checklist for you to tick before the build), `/speckit-converge` (look for planned work that isn't built).
+- **No archive step and no living specs:** the folder stays where it is as the record of the change.
+- **Setup:** the skill installs Spec Kit's `specify` command if you agree, and runs `specify init`, which adds `.specify/` and the `speckit-*` skills to your repository. They're committed, so other developers and CI don't need the command. `.specify/` is a protected path.
+- **Upgrading Spec Kit:** `uv tool install specify-cli==<version> --force`, then `specify integration upgrade claude` (and `codex`), as a pull request with the `protected-ok` label. It leaves your specs, the constitution and files you edited alone.
 
 ### Without a spec tool
 
@@ -46,7 +64,11 @@ With `--spec none`, the flow is the same as with OpenSpec, minus the tool:
 | Apply | `/change-apply` | `$change-apply` |
 | Verify | `verifier` subagent | `verifier` custom agent |
 
-`changes/<name>/plan.md` holds the why, acceptance scenarios (`#### Scenario:`), the design, the files and the tasks. The spec check reads it the way it reads OpenSpec's `design.md` and `tasks.md`; the verifier checks the diff against its scenarios and tasks. There's no archive step and no living spec: the folder stays where it is as the record of the change. Pick it for a small repo, or to try the loop before adding a tool; switching later is one `--update --spec openspec`.
+`changes/<name>/plan.md` holds the why, acceptance scenarios (`#### Scenario:`), the design, the files and the tasks. The spec check reads it the way it reads OpenSpec's `design.md` and `tasks.md`; the verifier checks the diff against its scenarios and tasks. There's no archive step and no living spec: the folder stays where it is as the record of the change. Pick it for a small repo, or to try the loop before adding a tool.
+
+### Switching later
+
+Finish (or archive) the changes in progress, then ask the agent to update the kit with the other spec tool, or run `--update --spec <openspec|speckit|none>` and set the tool up as the skill does. Folders of past changes stay where they are as the record; the checks look only in the new tool's folder.
 
 ## The installer
 
@@ -96,6 +118,6 @@ Files in `templates/` are copied as they are, except:
 
 - `kit.json` says which files belong to which option (`files`, first matching rule wins), which modules need others (`requires`), the placeholders `--set` accepts, the ones filled from the profile (`from_profile`), and modules that were dropped (`retired_modules`).
 - Lines between `kit:if <condition>` and `kit:end` (with an optional `kit:else`) are kept only when the condition holds. The markers are comment lines in the file's own syntax: `# kit:if mutation`, `<!-- kit:if openspec -->`, `// kit:if claude` (JSON too; commas left before `}` or `]` are removed). A condition is option names joined with `&` (and), `|` (or) and `!` (not). A marker must be on a line of its own.
-- Scripts that need to know the spec tool read `scripts/change-layout.sh` instead of using markers, so the same script works for both and its tests run from `templates/`.
+- Scripts that need to know the spec tool read `scripts/change-layout.sh` instead of using markers, so the same script works for every choice and its tests run from `templates/`.
 
 Run the tests after changing a template: `python3 -m unittest discover tools/tests` (every combination of options must render) and `cd templates && python3 -m unittest discover scripts/tests`.

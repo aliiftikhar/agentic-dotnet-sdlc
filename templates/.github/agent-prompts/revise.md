@@ -12,9 +12,16 @@ You are on `{{PLAN_BRANCH}}`. Plan PR #{{PR}} got feedback: {{TRIGGER}}.
 2. Update the change with the `openspec-update-change` skill. If you disagree with a point, or it
    conflicts with the issue, don't change the plan for it: explain why in your reply.
 3. `openspec validate {{CHANGE}} --strict` must pass.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+2. Update the change folder, `specs/<number>-{{CHANGE}}/`, with the `change-plan` skill. If you disagree with a
+   point, or it conflicts with the issue, don't change the plan for it: explain why in your reply.
+<!-- kit:end -->
+<!-- kit:if none -->
 2. Update `changes/{{CHANGE}}/plan.md` with the `change-plan` skill. If you disagree with a point, or it
    conflicts with the issue, don't change the plan for it: explain why in your reply.
+<!-- kit:end -->
+<!-- kit:if !openspec -->
 3. Check the plan is still consistent: scenarios, files and tasks match each other and the issue.
 <!-- kit:end -->
 4. Record the cost (see the rules), commit and push `{{PLAN_BRANCH}}`.

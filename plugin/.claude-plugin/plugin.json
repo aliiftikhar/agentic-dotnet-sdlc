@@ -1,6 +1,6 @@
 {
   "name": "agentic-sdlc",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Sets up (or updates) the agentic .NET SDLC kit in a new or existing repository: reads how your code is built, asks what it can't find, installs the spec tool and modules you choose and opens the setup PR.",
   "author": {
     "name": "aliiftikhar"
@@ -8,5 +8,5 @@
   "homepage": "https://github.com/aliiftikhar/agentic-dotnet-sdlc",
   "repository": "https://github.com/aliiftikhar/agentic-dotnet-sdlc",
   "license": "MIT",
-  "keywords": ["dotnet", "sdlc", "openspec", "agents", "setup"]
+  "keywords": ["dotnet", "sdlc", "openspec", "spec-kit", "agents", "setup"]
 }

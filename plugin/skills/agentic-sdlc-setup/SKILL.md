@@ -1,6 +1,6 @@
 ---
 name: agentic-sdlc-setup
-description: Set up or update the agentic .NET SDLC kit (agentic-dotnet-sdlc) in the current repository - spec-driven changes (OpenSpec or a plan file), Claude Code and Codex instructions, hooks, checks, a verifier agent, CI and optional modules. Use when the user wants to add the agentic SDLC, this kit or its harness to a new or existing .NET project, change its options, or update it to a newer kit version.
+description: Set up or update the agentic .NET SDLC kit (agentic-dotnet-sdlc) in the current repository - spec-driven changes (OpenSpec, GitHub Spec Kit or a plan file), Claude Code and Codex instructions, hooks, checks, a verifier agent, CI and optional modules. Use when the user wants to add the agentic SDLC, this kit or its harness to a new or existing .NET project, change its options, or update it to a newer kit version.
 ---
 
 # Set up the agentic .NET SDLC kit
@@ -45,7 +45,7 @@ You need, for the profile in step 3:
 - which paths its rules protect;
 - which of the kit's files it already has its own version of, **under any name**: a Stop hook, CI, git hooks, `.editorconfig`, `global.json`, a tool manifest.
 
-Also look at the GitHub remote (`git remote -v`, `gh repo view` if `gh` is signed in), which agents are installed (`claude --version`, `codex --version`), and whether Node.js 22.12+ is available (OpenSpec needs it).
+Also look at the GitHub remote (`git remote -v`, `gh repo view` if `gh` is signed in), which agents are installed (`claude --version`, `codex --version`), whether Node.js 22.12+ (OpenSpec needs it) and `uv` (Spec Kit needs it) are available, and whether the repository already uses one of the two (an `openspec/` or `.specify/` folder).
 
 ## 3. Write the profile, and ask only what's left
 
@@ -59,7 +59,10 @@ python3 "$kit/templates/scripts/repo_profile.py" --check
 
 Then ask the owner, in one go (with your question tool if you have one; else a short numbered list), and wait. Recommend an answer for each and say why in a few words:
 
-1. **Spec tool:** `openspec` (recommended: proposals, specs that build up in `openspec/specs/`, needs Node.js) or `none` (one `plan.md` per change, no extra tool; same checks).
+1. **Spec tool** (the steps, the approval and the checks are the same for all three; recommend the one the repository already uses, if any):
+   - `openspec` (recommended otherwise): a proposal, design and tasks per change, and specs that build up in `openspec/specs/`; needs Node.js.
+   - `speckit`: GitHub Spec Kit, a spec, plan, task list and analysis per change in `specs/`; needs `uv` to set up.
+   - `none`: one `plan.md` per change, no extra tool.
 2. **Agents:** Claude Code, Codex, or both (recommend the ones installed, or the ones the repository is already set up for).
 3. **Optional extras** (multi-select, one option each):
    - `cost-report`: cost of each change from local agent logs.
@@ -86,9 +89,20 @@ python3 "$kit/tools/install.py" --target . --spec <spec> --agents <a,b> --module
    - `.claude/settings.json`: the union of both `deny` and `ask` lists, the kit's `PreToolUse` hooks, and the owner's Stop hook if `provides` lists the kit's. If its Stop hook doesn't run `scripts/migration-check.sh`, leave it: CI does.
    - `CLAUDE.md`: add the kit's notes, naming the hooks that are really installed.
    - The PR template: one template with the owner's sections and the kit's, no section twice.
+   - `.specify/memory/constitution.md` (`speckit`): the owner's principles stay; add the kit's three. List in the PR any of the owner's that repeats or contradicts `AGENTS.md`, so they can keep each rule in one place.
 2. **Placeholders left:** the report lists `<Name>` placeholders per file. Fill each from the repo. Where a rule doesn't apply (no admin app, no shared UI project), remove that rule or line rather than leaving a placeholder. Then search every installed file for remaining `<...>` placeholders written in words (e.g. `<Say what NOT to build ...>`, `<how handlers get the current user ID>`, the personal-data list in `policy-review`) and fill them from the code. If you can't tell, write your best guess and list it in the PR for the owner to confirm. Format examples inside code blocks (`<change-name>`, `<sha>`) stay as they are.
 3. **Scripts need no editing:** they read `repo-profile.json`. If a check looks at the wrong files, fix the profile. The exceptions: the icon sprite in `scripts/ui-mockups.sh`, the stylesheets and layout in `scripts/ui-mockup-template.html`, and the default models in `scripts/eval_run.py`.
-4. **Spec tool** (`openspec` only): if `openspec --version` fails, ask the owner before installing it globally (`npm install -g @fission-ai/openspec@1.16.0`). Then run `openspec init --tools <claude,codex as chosen> --no-animation`. It keeps the kit's `openspec/config.yaml`; check that file still has the kit's `context` and `rules` afterwards.
+4. **Spec tool:**
+   - `openspec`: if `openspec --version` fails, ask the owner before installing it globally (`npm install -g @fission-ai/openspec@1.16.0`). Then run `openspec init --tools <claude,codex as chosen> --no-animation`. It keeps the kit's `openspec/config.yaml`; check that file still has the kit's `context` and `rules` afterwards.
+   - `speckit`: if `specify --version` fails, ask the owner before installing it (`uv tool install specify-cli==1.5.1`; if `uv` is missing too, https://docs.astral.sh/uv/). Then run, in the repository root:
+
+     ```bash
+     specify init --here --force --non-interactive --script sh --ignore-agent-tools --integration claude   # codex if it's the only agent
+     specify integration install codex --script sh                                                         # only if both agents were chosen
+     ```
+
+     This adds `.specify/` and the `speckit-*` skills; `--force` only allows a folder that isn't empty. Check with `git status` that no file you already had changed, and that `.specify/memory/constitution.md` is still the kit's. Commit all of it: agents run the scripts in `.specify/`, so nobody else needs the `specify` command, CI included.
+   - `none`: nothing to install.
 5. **Tools:** `git config core.hooksPath .githooks`; `dotnet tool restore` when there's a tool manifest. There must be only one: with a root `dotnet-tools.json`, no `.config/dotnet-tools.json` (`dotnet tool list` shows which one is used).
 
 ## 6. Prove it works
@@ -136,4 +150,6 @@ When `.agentic-sdlc.json` exists:
    - `.kit-new` files (the kit's version changed since you last merged it): merge what's new by hand as in step 5, then delete them;
    - files left in place because their module is no longer part of the kit: they're the repository's own now; keep them unless its standards cover the same ground, and then ask the owner;
    - files no longer part of the choices that the owner edited: ask whether to delete them.
-4. Fill any new placeholders, run step 6 again, and open the PR as in step 7, listing what the new kit version changes.
+4. **Spec tool changed** (`--spec`): ask the owner to finish, or archive, the changes in progress first. Set up the new tool as in step 5.4. The old tool's change folders stay as the record; ask before deleting the rest of it (OpenSpec: `.claude/commands/opsx/` and the `openspec-*` skills; Spec Kit: `.specify/` and the `speckit-*` skills).
+   **Spec Kit kept, and step 5.4 names a newer version** than `speckit_version` in `.specify/init-options.json`: `uv tool install specify-cli==<version> --force`, then `specify integration upgrade <claude, codex>` for each agent, without the `--force` it suggests: that overwrites files the owner edited.
+5. Fill any new placeholders, run step 6 again, and open the PR as in step 7, listing what the new kit version changes.

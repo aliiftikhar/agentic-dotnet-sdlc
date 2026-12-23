@@ -8,7 +8,12 @@ them, and if the plan PR already exists, update it instead of opening another.
 <!-- kit:if openspec -->
 2. Write the OpenSpec proposal for change `{{CHANGE}}` with the `openspec-propose` skill: proposal.md,
    design.md, tasks.md and the spec deltas. Keep to the issue's scope and its "Out of scope" section.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+2. Write the plan for change `{{CHANGE}}` with the `change-plan` skill: spec.md, plan.md, tasks.md and
+   analysis.md in `specs/<number>-{{CHANGE}}/`. Keep to the issue's scope and its "Out of scope" section.
+<!-- kit:end -->
+<!-- kit:if none -->
 2. Write the plan for change `{{CHANGE}}` with the `change-plan` skill: `changes/{{CHANGE}}/plan.md`.
    Keep to the issue's scope and its "Out of scope" section.
 <!-- kit:end -->

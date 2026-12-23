@@ -7,9 +7,13 @@ file=$(grep -oE '"file_path" *: *"[^"]*"' <<<"$input" | head -1 | sed -E 's/.*: 
 [ -z "$file" ] && exit 0
 file=${file#"$CLAUDE_PROJECT_DIR"/}
 
+# A record that is already on main belongs to a bug fix that was merged: its tests may change again.
+base=$(git -C "$CLAUDE_PROJECT_DIR" merge-base HEAD origin/main 2>/dev/null || git -C "$CLAUDE_PROJECT_DIR" merge-base HEAD main 2>/dev/null)
+
 changes_dir=$(sed -nE 's/^CHANGES_DIR=([^ ]*).*/\1/p' "$CLAUDE_PROJECT_DIR/scripts/change-layout.sh" | head -1)
 for record in "$CLAUDE_PROJECT_DIR/${changes_dir:-openspec/changes}"/*/failing-test.md; do
   [ -f "$record" ] || continue
+  [ -n "$base" ] && git -C "$CLAUDE_PROJECT_DIR" cat-file -e "$base:${record#"$CLAUDE_PROJECT_DIR"/}" 2>/dev/null && continue
   locked=$(awk '/^Test files:/{on=1; next} on && /^- `/{print; next} on && NF{on=0}' "$record" \
     | sed -E 's/^- `([^`]*)`.*/\1/')
   while read -r path; do

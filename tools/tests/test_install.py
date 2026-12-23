@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import install  # noqa: E402
 
 KIT = Path(install.KIT)
-KNOWN = {"openspec", "none", "claude", "codex", "mutation", "ui"}
+KNOWN = {"openspec", "speckit", "none", "claude", "codex", "mutation", "ui"}
 
 
 def git(cwd, *args):
@@ -100,7 +100,7 @@ class Kit(unittest.TestCase):
     def test_every_combination_renders(self):
         kit = install.load_kit(KIT)
         modules = list(kit["options"]["modules"])
-        for spec, agents in itertools.product(["openspec", "none"], [["claude"], ["codex"], ["claude", "codex"]]):
+        for spec, agents in itertools.product(kit["options"]["spec"]["choices"], [["claude"], ["codex"], ["claude", "codex"]]):
             for chosen in ([], modules, [m for m in modules if m != "agent-runs"], ["ui"], ["mutation"], ["migrations"]):
                 if "agent-runs" in chosen and "claude" not in agents:
                     continue
@@ -110,6 +110,20 @@ class Kit(unittest.TestCase):
                     for dest, entry in rendered.items():
                         if entry[0] == "file":
                             self.assertNotRegex(entry[1], r"kit:(if|else|end)\b", dest)
+                            if dest.endswith("SKILL.md"):
+                                self.assertRegex(entry[1], r"\A---\nname: \S+\ndescription: [^\n]+\n---\n", dest)
+
+    def test_instructions_name_only_the_chosen_spec_tool(self):
+        kit = install.load_kit(KIT)
+        words = {"openspec": r"openspec|opsx", "speckit": r"spec ?kit|specify|specs/<number>", "none": r"changes/<name>/plan\.md"}
+        for spec in words:
+            choices, _ = install.resolve_choices(kit, spec, ["claude", "codex"], list(kit["options"]["modules"]))
+            rendered = install.render_kit(KIT, choices, {})
+            for dest in ("AGENTS.md", "CLAUDE.md", "docs/sdlc.md", ".agents/agents/verifier.md", ".github/pull_request_template.md",
+                         ".github/agent-prompts/plan.md", ".github/agent-prompts/revise.md", ".github/agent-prompts/build.md"):
+                for other in set(words) - {spec}:
+                    with self.subTest(spec=spec, file=dest, other=other):
+                        self.assertNotRegex(rendered[dest][1].lower(), words[other])
 
     def test_spec_choice_shapes_the_files(self):
         kit = install.load_kit(KIT)
@@ -120,6 +134,21 @@ class Kit(unittest.TestCase):
         self.assertNotIn("openspec/config.yaml", rendered)
         self.assertIn("CHANGES_DIR=changes ", rendered["scripts/change-layout.sh"][1])
         self.assertNotIn("/opsx:", rendered["AGENTS.md"][1])
+        self.assertNotIn(".specify/memory/constitution.md", rendered)
+        self.assertNotIn(".specify", rendered["scripts/protected-paths.sh"][1])
+        speckit, _ = install.resolve_choices(kit, "speckit", ["claude", "codex"], ["ui"])
+        rendered = install.render_kit(KIT, speckit, {})
+        self.assertIn(".specify/memory/constitution.md", rendered)
+        self.assertIn(".claude/skills/change-plan", rendered)
+        self.assertNotIn("openspec/config.yaml", rendered)
+        self.assertIn("speckit-specify", rendered[".agents/skills/change-plan/SKILL.md"][1])
+        self.assertIn("speckit-implement", rendered[".agents/skills/change-apply/SKILL.md"][1])
+        self.assertIn("CHANGES_DIR=specs ", rendered["scripts/change-layout.sh"][1])
+        self.assertIn("  .specify/\n", rendered["scripts/protected-paths.sh"][1])
+        ask = json.loads(rendered[".claude/settings.json"][1])["permissions"]["ask"]
+        self.assertIn("Edit(/.specify/extensions/**)", ask)
+        for rule in ("Edit(/.specify/**)", "Edit(/.specify/*/**)"):
+            self.assertNotIn(rule, ask, "both also match .specify/feature.json, which the skills write")
         openspec, _ = install.resolve_choices(kit, "openspec", ["claude"], [])
         rendered = install.render_kit(KIT, openspec, {})
         self.assertIn("openspec/config.yaml", rendered)
@@ -240,6 +269,18 @@ class InstallAndUpdate(unittest.TestCase):
         run("--target", str(self.repo), "--update", "--spec", "none")
         self.assertFalse((self.repo / "openspec/config.yaml").exists())
         self.assertIn("CHANGES_DIR=changes ", (self.repo / "scripts/change-layout.sh").read_text())
+        run("--target", str(self.repo), "--update", "--spec", "speckit")
+        self.assertIn("CHANGES_DIR=specs ", (self.repo / "scripts/change-layout.sh").read_text())
+        self.assertIn("speckit-specify", (self.repo / ".agents/skills/change-plan/SKILL.md").read_text())
+        self.assertTrue((self.repo / ".specify/memory/constitution.md").is_file())
+
+    def test_own_constitution_is_kept(self):
+        own = self.repo / ".specify/memory/constitution.md"
+        own.parent.mkdir(parents=True)
+        own.write_text("# Ours\n")
+        run("--target", str(self.repo), "--spec", "speckit", "--modules", "")
+        self.assertEqual(own.read_text(), "# Ours\n")
+        self.assertTrue(own.with_name("constitution.md.kit-new").is_file())
 
 
 class ThreeWayUpdate(unittest.TestCase):
@@ -397,6 +438,98 @@ class SpecCheckWithoutSpecTool(unittest.TestCase):
         code, out = self.bug_fix("src/NoteTests.cs")
         self.assertEqual(code, 1)
         self.assertIn("outside the test folders", out)
+
+
+class SpecCheckWithSpecKit(unittest.TestCase):
+    """scripts/spec-check.sh and the UI scripts in a repo installed with --spec speckit."""
+
+    def setUp(self):
+        self.repo = new_repo()
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
+        run("--target", str(self.repo), "--spec", "speckit", "--agents", "claude", "--modules", "ui")
+        (self.repo / "src").mkdir()
+        (self.repo / "src/Order.cs").write_text("class Order {}\n")
+        self.commit("setup")
+        git(self.repo, "switch", "-q", "-c", "add-note")
+        self.folder = self.repo / "specs/004-add-note"
+
+    def commit(self, message):
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", message)
+        return git(self.repo, "rev-parse", "HEAD").strip()
+
+    def script(self, *command, **options):
+        result = subprocess.run(command, cwd=self.repo, capture_output=True, text=True, **options)
+        return result.returncode, result.stdout + result.stderr
+
+    def plan(self, *missing):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        docs = {"spec.md": "x\n", "plan.md": "x\n", "tasks.md": "- [x] T001 Add the note in src/Order.cs\n", "analysis.md": "x\n"}
+        for doc, text in docs.items():
+            if doc not in missing:
+                (self.folder / doc).write_text(text)
+
+    def test_plan_needs_its_analysis_and_a_verdict(self):
+        (self.repo / "src/Order.cs").write_text("class Order { string Note; }\n")
+        code, out = self.script("scripts/spec-check.sh")
+        self.assertEqual(code, 1)
+        self.assertIn("no change folder in specs/", out)
+        self.plan("analysis.md")
+        code, out = self.script("scripts/spec-check.sh")
+        self.assertEqual(code, 1)
+        self.assertIn("specs/004-add-note/analysis.md is missing", out)
+        self.assertIn("verification.md is missing", out)
+        self.plan()
+        sha = self.commit("work")
+        (self.folder / "verification.md").write_text(f"Verdict: PASS\nVerified at: {sha}\n")
+        code, out = self.script("scripts/spec-check.sh")
+        self.assertEqual(code, 0, out)
+
+    def test_unplanned_file_fails(self):
+        (self.repo / "src/Note.cs").write_text("class Note {}\n")
+        self.plan()
+        self.assertIn("  src/Note.cs", self.script("scripts/spec-check.sh")[1])
+
+    def test_spec_kit_files_are_not_code(self):
+        for path in (".specify/templates/spec-template.md", ".claude/skills/speckit-plan/SKILL.md", ".agents/skills/speckit-plan/SKILL.md"):
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / path).write_text("x\n")
+        code, out = self.script("scripts/spec-check.sh")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.script("scripts/protected-paths.sh")[0], 1, "but the owner approves them")
+
+    def test_change_found_with_or_without_its_number(self):
+        for name in ("003-note", "004-add-note", "005-add-notes", "0004-old", "20270102-030405-dated"):
+            (self.repo / "specs" / name).mkdir(parents=True)
+        for name, folder in {"add-note": "004-add-note", "004-add-note": "004-add-note", "note": "003-note",
+                             "dated": "20270102-030405-dated", "notes": ""}.items():
+            _, out = self.script("bash", "-c", f". scripts/change-layout.sh; change_folder {name}")
+            self.assertEqual(out.strip(), folder and f"specs/{folder}", name)
+
+    def test_mock_up_goes_in_the_numbered_folder(self):
+        self.plan()
+        self.assertEqual(self.script("scripts/ui-mockups.sh", "--new", "add-note", "orders")[0], 0)
+        self.assertTrue((self.folder / "mockups/orders.html").is_file())
+        code, out = self.script("scripts/ui-mockups.sh", "--new", "other", "orders")
+        self.assertEqual(code, 1)
+        self.assertIn("No change folder for other in specs/", out)
+
+    def edit(self, path):
+        """What the Claude hook says about an edit to this file: 0 allows it, 2 blocks it."""
+        return self.script(".claude/hooks/protect-failing-test.sh", env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.repo)},
+                           input=json.dumps({"tool_input": {"file_path": str(self.repo / path)}}))[0]
+
+    def test_failing_test_is_locked_until_its_fix_is_merged(self):
+        self.folder.mkdir(parents=True)
+        (self.folder / "failing-test.md").write_text("Commit: x\n\nTest files:\n- `Shop.Tests/NoteTests.cs`\n")
+        self.assertEqual(self.edit("Shop.Tests/NoteTests.cs"), 2)
+        self.commit("fix")
+        self.assertEqual(self.edit("Shop.Tests/NoteTests.cs"), 2)
+        self.assertEqual(self.edit("Shop.Tests/OtherTests.cs"), 0)
+        git(self.repo, "switch", "-q", "main")
+        git(self.repo, "merge", "-q", "add-note")
+        git(self.repo, "switch", "-q", "-c", "next-change")
+        self.assertEqual(self.edit("Shop.Tests/NoteTests.cs"), 0, "the folder stays, but the fix is merged")
 
 
 class SpecCheckWithOpenSpec(unittest.TestCase):

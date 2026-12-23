@@ -450,7 +450,7 @@ def print_list(kit):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Install or update the agentic .NET SDLC kit in a repository.")
     parser.add_argument("--target", help="the repository to install into (default: current folder)")
-    parser.add_argument("--spec", help="spec tool: openspec or none")
+    parser.add_argument("--spec", help="spec tool: openspec, speckit (GitHub Spec Kit) or none")
     parser.add_argument("--agents", help="comma-separated: claude,codex")
     parser.add_argument("--modules", help="comma-separated modules, or 'all'")
     parser.add_argument("--without", help="comma-separated modules to leave out")

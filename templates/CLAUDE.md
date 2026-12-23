@@ -11,7 +11,11 @@ The `verifier` subagent (`.claude/agents/verifier.md`) is the Verify step in `do
 PreToolUse hooks run before `gh pr create` and `gh pr ready` and block until they pass:
 <!-- kit:if openspec -->
 - `.claude/hooks/spec-check-before-pr.sh` runs `scripts/spec-check.sh`: the branch needs an OpenSpec change, and every changed file must be named in its `design.md` or `tasks.md`. It is skipped when the command has `--label no-spec`, which you add only when the repo owner says the change is no-spec.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+- `.claude/hooks/spec-check-before-pr.sh` runs `scripts/spec-check.sh`: the branch needs a change folder in `specs/`, and every changed file must be named in its `plan.md` or `tasks.md`. It is skipped when the command has `--label no-spec`, which you add only when the repo owner says the change is no-spec.
+<!-- kit:end -->
+<!-- kit:if none -->
 - `.claude/hooks/spec-check-before-pr.sh` runs `scripts/spec-check.sh`: the branch needs a change folder with a `plan.md`, and every changed file must be named in it. It is skipped when the command has `--label no-spec`, which you add only when the repo owner says the change is no-spec.
 <!-- kit:end -->
 <!-- kit:if mutation -->

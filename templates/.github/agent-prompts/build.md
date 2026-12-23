@@ -34,7 +34,11 @@ Follow the flow in docs/sdlc.md from apply onwards, exactly as in a local sessio
    passes. If a fix changes UI files, take the screenshots again first. Code changed after its verdict needs a new one.
 <!-- kit:if openspec -->
 5. Archive the change with the `openspec-archive-change` skill.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+5. There is no archive step: the change folder stays in `specs/`.
+<!-- kit:end -->
+<!-- kit:if none -->
 5. There is no archive step: the change folder stays in `changes/{{CHANGE}}/`.
 <!-- kit:end -->
 6. Record the cost (see the rules, step "Build"), then `scripts/cost-report.sh {{CHANGE}}` and commit

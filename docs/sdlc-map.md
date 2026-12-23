@@ -61,3 +61,4 @@ python3 tools/render-sdlc-map.py
 | v3.5 | Harness evals: also run on GitHub Copilot CLI and on models through OpenRouter, count verifier send-backs and mutation failures, and compare models in a report |
 | v4 | Plan stage: the spec tool is chosen at install, OpenSpec or a plain `plan.md` per change (`/change-plan`, `/change-apply`), checked the same way |
 | v5 | Build: the repository's own rules decide how code is written, `repo-profile.json` gives the scripts their paths. Check: reviews first, the verifier last, and its verdict lapses when code changes |
+| v5.1 | Plan stage: GitHub Spec Kit is a third spec tool, with the same single approval; its analyze step checks every plan before you see it |

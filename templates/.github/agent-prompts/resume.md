@@ -15,7 +15,12 @@ and the PR are the record.
    - the change folder, `openspec/changes/{{CHANGE}}/` or, once archived, `openspec/changes/archive/*-{{CHANGE}}/`:
      ticked tasks in `tasks.md`, `screenshots.md` or the screenshots for UI changes, `verification.md` and its
      `Verdict:` line, `policy-review.md`, and `cost.md`;
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+   - the change folder, `specs/<number>-{{CHANGE}}/`: ticked tasks in `tasks.md`, `screenshots.md` or the
+     screenshots for UI changes, `verification.md` and its `Verdict:` line, `policy-review.md`, and `cost.md`;
+<!-- kit:end -->
+<!-- kit:if none -->
    - the change folder, `changes/{{CHANGE}}/`: ticked tasks in `plan.md`, `screenshots.md` or the screenshots
      for UI changes, `verification.md` and its `Verdict:` line, `policy-review.md`, and `cost.md`;
 <!-- kit:end -->

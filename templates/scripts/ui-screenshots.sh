@@ -177,9 +177,9 @@ fi
 [ $# -ge 2 ] || usage
 change=$1
 shift
-dir="$CHANGES_DIR/$change"
-if [ ! -d "$dir" ]; then
-  echo "No change folder $dir. Give the name of an active change." >&2
+dir=$(active_change_folder "$change")
+if [ -z "$dir" ]; then
+  echo "No change folder for $change in $CHANGES_DIR/. Give the name of an active change." >&2
   exit 1
 fi
 

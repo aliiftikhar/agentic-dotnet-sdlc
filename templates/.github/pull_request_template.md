@@ -11,7 +11,11 @@ Closes #
 ## Spec
 <!-- kit:if openspec -->
 <!-- Link the OpenSpec change: openspec/changes/archive/<date>-<name>/. `scripts/spec-check.sh` must pass, or the PR has the `no-spec` label. -->
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+<!-- Link the change folder: specs/<number>-<name>/ (spec.md, plan.md, tasks.md, verification.md). `scripts/spec-check.sh` must pass, or the PR has the `no-spec` label. -->
+<!-- kit:end -->
+<!-- kit:if none -->
 <!-- Link the change folder: changes/<name>/ (plan.md, verification.md). `scripts/spec-check.sh` must pass, or the PR has the `no-spec` label. -->
 <!-- kit:end -->
 - Change folder: 

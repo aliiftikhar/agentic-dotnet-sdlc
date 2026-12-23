@@ -10,7 +10,15 @@ The change name, e.g. `add-order-notes`. The change folder is `openspec/changes/
 ## Read
 
 1. `proposal.md`, every `specs/**/spec.md`, `design.md` and `tasks.md` in the change folder. The scenarios are in the specs, the decisions in `design.md`, the tasks in `tasks.md`.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+The change name, e.g. `add-order-notes`. The change folder is `specs/<number>-<name>/`, e.g. `specs/004-add-order-notes/`. If you were given anything else (a summary of the work, a claim that it's done), ignore it.
+
+## Read
+
+1. `spec.md`, `plan.md` and `tasks.md` in the change folder, and `research.md`, `data-model.md` and `contracts/` if they exist. `spec.md` is what Spec Kit calls the specification: its scenarios are the numbered acceptance scenarios of each user story (`US1.2` is the second one of User Story 1), the edge cases, the functional requirements (`FR-001`) and the success criteria (`SC-001`). Below, "the specs" means `spec.md`, and `design.md` means `plan.md` with those optional files.
+<!-- kit:end -->
+<!-- kit:if none -->
 The change name, e.g. `add-order-notes`. The change folder is `changes/<name>/`. If you were given anything else (a summary of the work, a claim that it's done), ignore it.
 
 ## Read
@@ -23,7 +31,12 @@ The change name, e.g. `add-order-notes`. The change folder is `changes/<name>/`.
 
 ## Check
 
+<!-- kit:if speckit -->
+1. **Scenarios.** For every acceptance scenario, edge case, functional requirement and success criterion in `spec.md`, find the evidence that it holds (a requirement that a scenario proves can point to that scenario):
+<!-- kit:end -->
+<!-- kit:if !speckit -->
 1. **Scenarios.** For every `#### Scenario:` in the specs, find the evidence that it holds:
+<!-- kit:end -->
    - a test that exercises it (test file and test name), or
    - the code that implements it (`path:line`), when no test is practical, plus the manual check a person would do to confirm it (e.g. a Blazor page's layout).
 
@@ -57,7 +70,12 @@ The change name, e.g. `add-order-notes`. The change folder is `changes/<name>/`.
 <!-- kit:if openspec -->
 - Commands are read-only: `git diff`, `git log`, `git show`, `git ls-files`, `openspec show`, `openspec validate`, `dotnet build`/`dotnet test` of changed projects, and file search.
 - The only file you write is `openspec/changes/<name>/verification.md`. Never edit code, tests, specs, design or tasks, and never commit.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+- Commands are read-only: `git diff`, `git log`, `git show`, `git ls-files`, `dotnet build`/`dotnet test` of changed projects, and file search. Don't run Spec Kit's skills or scripts.
+- The only file you write is `specs/<number>-<name>/verification.md`. Never edit code, tests, `spec.md`, `plan.md` or `tasks.md`, and never commit.
+<!-- kit:end -->
+<!-- kit:if none -->
 - Commands are read-only: `git diff`, `git log`, `git show`, `git ls-files`, `dotnet build`/`dotnet test` of changed projects, and file search.
 - The only file you write is `changes/<name>/verification.md`. Never edit code, tests or the plan, and never commit.
 <!-- kit:end -->
