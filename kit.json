@@ -1,11 +1,12 @@
 {
   "name": "agentic-dotnet-sdlc",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "repository": "https://github.com/aliiftikhar/agentic-dotnet-sdlc",
   "options": {
     "spec": {
       "choices": {
         "openspec": "OpenSpec: propose, apply, archive, with specs that build up in openspec/specs/",
+        "speckit": "GitHub Spec Kit: specify, plan, tasks and analyze in one go, then implement; one folder per change in specs/<number>-<name>/",
         "none": "No spec tool: one plan.md per change in changes/<name>/, checked the same way"
       },
       "default": "openspec"
@@ -72,23 +73,27 @@
     },
     {
       "path": ".claude/skills/change-plan",
-      "when": "claude & none"
+      "when": "claude & !openspec"
     },
     {
       "path": ".claude/skills/change-apply",
-      "when": "claude & none"
+      "when": "claude & !openspec"
     },
     {
       "path": ".agents/skills/change-plan/**",
-      "when": "none"
+      "when": "!openspec"
     },
     {
       "path": ".agents/skills/change-apply/**",
-      "when": "none"
+      "when": "!openspec"
     },
     {
       "path": "openspec/**",
       "when": "openspec"
+    },
+    {
+      "path": ".specify/**",
+      "when": "speckit"
     },
     {
       "path": "tests/stryker-config.json",

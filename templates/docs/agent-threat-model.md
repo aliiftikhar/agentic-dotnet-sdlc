@@ -21,6 +21,9 @@ Status: ✅ control seen working · ⚠️ control exists but untested or partia
 - The owner (labels, comments, merges), anyone with write access (comments and reviews start fix runs), Codex (reviews with findings start fix runs).
 - Text the agent reads: issues, PR comments and reviews, CI logs, code and dependencies.
 - Tools and packages: NuGet, npm (Playwright, and the OpenSpec CLI if you use it), GitHub Actions from the marketplace.
+<!-- kit:if speckit -->
+- Spec Kit's skills and scripts (`speckit-*` skills, `.specify/`), committed to the repo: an upgrade is a reviewed PR that needs `protected-ok`.
+<!-- kit:end -->
 
 ## Threats
 

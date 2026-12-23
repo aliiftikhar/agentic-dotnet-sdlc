@@ -77,10 +77,12 @@ OPENROUTER_CONFIG = Path.home() / ".claude-openrouter"
 APPROVAL = ("Approved. Apply it and finish the change as AGENTS.md and docs/sdlc.md describe, up to the step before opening "
             "a pull request, committing on your branch. There is no remote: don't push or open a pull request.")
 
-# Commands the normal flow needs. Edits are accepted; the repo's deny rules still apply.
+# Commands the normal flow needs, whichever spec tool the repository uses. Edits are accepted; the repo's deny
+# rules still apply.
 CLAUDE_ALLOWED = [
     "Bash(dotnet *)", "Bash(git *)", "Bash(scripts/*)", "Bash(./scripts/*)", "Bash(bash scripts/*)",
-    "Bash(openspec *)", "Bash(npx *)", "Bash(ls *)", "Bash(cat *)", "Bash(grep *)", "Bash(rg *)",
+    "Bash(openspec *)", "Bash(.specify/scripts/*)", "Bash(bash .specify/scripts/*)",
+    "Bash(npx *)", "Bash(ls *)", "Bash(cat *)", "Bash(grep *)", "Bash(rg *)",
     "Bash(find *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(sed -n *)", "Bash(mkdir *)",
     "Bash(diff *)", "Bash(sort *)", "Bash(jq *)",
 ]
@@ -99,8 +101,9 @@ def copilot_allowed(folder):
         command, _, rest = pattern.partition(" ")
         if "/" not in command and rest == "*":
             rules.append(f"shell({command}:*)")
-    for script in sorted(f for f in (Path(folder) / "scripts").glob("*") if f.is_file()):
-        rules += [f"shell(scripts/{script.name}:*)", f"shell(./scripts/{script.name}:*)"]
+    for scripts in ("scripts", ".specify/scripts/bash"):
+        for script in sorted(f for f in (Path(folder) / scripts).glob("*") if f.is_file()):
+            rules += [f"shell({scripts}/{script.name}:*)", f"shell(./{scripts}/{script.name}:*)"]
     return sorted(set(rules))
 
 

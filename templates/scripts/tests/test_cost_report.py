@@ -6,6 +6,8 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import cost_report  # noqa: E402
@@ -40,11 +42,12 @@ def prompt(text="next", branch="feat/a"):
 
 
 class Logs:
-    def __init__(self):
+    def __init__(self, repo=REPO):
+        self.repo = repo
         self.tmp = tempfile.TemporaryDirectory()
         self.claude = os.path.join(self.tmp.name, "claude")
         self.codex = os.path.join(self.tmp.name, "codex")
-        self.project = os.path.join(self.claude, re.sub(r"[/.]", "-", REPO))
+        self.project = os.path.join(self.claude, re.sub(r"[^A-Za-z0-9]", "-", repo))
         os.makedirs(self.project)
         os.makedirs(self.codex)
 
@@ -73,7 +76,7 @@ class Logs:
                 f.write(json.dumps(e) + "\n")
 
     def report(self, change="add-a", branch="feat/a", known=()):
-        text, cost, tokens = cost_report.build_report(change, branch, self.claude, self.codex, PRICES, repo=REPO,
+        text, cost, tokens = cost_report.build_report(change, branch, self.claude, self.codex, PRICES, repo=self.repo,
                                                       today="2026-11-21", known=known)
         rows = {}
         for line in text.splitlines():
@@ -541,14 +544,16 @@ class ChangeLayoutTests(unittest.TestCase):
     def test_openspec_folders_without_layout_file(self):
         with tempfile.TemporaryDirectory() as repo:
             self.assertEqual(cost_report.change_layout(repo),
-                             {"CHANGES_DIR": "openspec/changes", "ARCHIVE_DIR": "openspec/changes/archive"})
+                             {"SPEC_TOOL": "openspec", "CHANGES_DIR": "openspec/changes",
+                              "ARCHIVE_DIR": "openspec/changes/archive"})
 
     def test_layout_file_first_assignment_wins(self):
         with tempfile.TemporaryDirectory() as repo:
             os.makedirs(os.path.join(repo, "scripts"))
             with open(os.path.join(repo, "scripts", "change-layout.sh"), "w") as f:
-                f.write("CHANGES_DIR=changes        # comment\nARCHIVE_DIR=\nCHANGES_DIR=other\n")
-            self.assertEqual(cost_report.change_layout(repo), {"CHANGES_DIR": "changes", "ARCHIVE_DIR": ""})
+                f.write("SPEC_TOOL=none\nCHANGES_DIR=changes        # comment\nARCHIVE_DIR=\nCHANGES_DIR=other\n")
+            self.assertEqual(cost_report.change_layout(repo),
+                             {"SPEC_TOOL": "none", "CHANGES_DIR": "changes", "ARCHIVE_DIR": ""})
             os.makedirs(os.path.join(repo, "changes", "add-note"))
             self.assertEqual(cost_report.known_changes(repo), {"add-note"})
 
@@ -556,6 +561,60 @@ class ChangeLayoutTests(unittest.TestCase):
         self.assertEqual(cost_report.marker_step("/change-plan"), "Plan")
         self.assertEqual(cost_report.marker_step("$change-apply"), "Build")
         self.assertEqual(cost_report.CODEX_MARKER.findall("$change-plan add-note"), [("change-plan", " add-note")])
+
+
+class SpecKitTests(unittest.TestCase):
+    """Spec Kit: folders are <number>-<name>, and change-plan and change-apply run its own skills."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts/change-layout.sh").write_text("SPEC_TOOL=speckit\nCHANGES_DIR=specs\nARCHIVE_DIR=\n")
+        for name in ("003-refunds", "004-team-count"):
+            (self.repo / "specs" / name).mkdir(parents=True)
+
+    def folder(self, change):
+        with unittest.mock.patch.object(cost_report, "REPO", self.repo):
+            found = cost_report.change_dir(change)
+        return found and found.name
+
+    def test_folder_found_with_or_without_the_number(self):
+        self.assertEqual(self.folder("team-count"), "004-team-count")
+        self.assertEqual(self.folder("004-team-count"), "004-team-count")
+        self.assertIsNone(self.folder("count"), "not the end of another name")
+        (self.repo / "specs/20270102-030405-team-count").mkdir()
+        self.assertEqual(self.folder("team-count"), "20270102-030405-team-count", "the latest wins")
+
+    def test_steps_and_names(self):
+        logs = Logs(str(self.repo))
+        logs.session("s1", [
+            response("m1", "team-count", tools=[skill("change-plan", "Show how many teams there are")]),
+            response("m2", "team-count", tools=[skill("speckit-specify", "Short name team-count. Show the count")]),
+            response("m3", "team-count", tools=[skill("speckit-plan", "read-only query, reuse the list page")]),
+            response("m4", "team-count", tools=[skill("speckit-analyze", "")]),
+            response("m5", "team-count", tools=[skill("change-apply", "specs/004-team-count")]),
+            response("m6", "team-count", tools=[skill("speckit-implement", "")]),
+            response("m7", "team-count", tools=[skill("change-plan", "refunds")]),
+            response("m8", "team-count"),
+        ])
+        for change in ("team-count", "004-team-count"):
+            text, cost, _, rows = logs.report(change, "team-count", known=None)
+            self.assertIn(f"# Cost: {change}", text)
+            self.assertEqual(rows[("Plan", "claude-opus-5-5")][6], "4,000,000")
+            self.assertEqual(rows[("Build", "claude-opus-5-5")][6], "2,000,000")
+            self.assertAlmostEqual(cost, 120.0, msg="the work on refunds isn't counted")
+
+    def test_every_skill_marks_its_step(self):
+        for name in ("specify", "clarify", "plan", "tasks", "checklist", "analyze"):
+            self.assertEqual(cost_report.marker_step(f"/speckit-{name}"), "Plan", name)
+        for name in ("implement", "converge"):
+            self.assertEqual(cost_report.marker_step(f"$speckit-{name}"), "Build", name)
+
+    def test_codex_marker(self):
+        self.assertEqual(cost_report.CODEX_MARKER.findall("$speckit-plan reuse the page"), [("speckit-plan", " reuse the page")])
+        self.assertIsNone(cost_report.marker_step("speckit-constitution"))
 
 
 if __name__ == "__main__":

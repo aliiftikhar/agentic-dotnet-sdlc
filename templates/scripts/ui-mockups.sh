@@ -36,9 +36,9 @@ find_change() {
 
 if [ "${1:-}" = "--new" ]; then
   [ $# -eq 3 ] || usage
-  dir="$CHANGES_DIR/$2"
-  if [ ! -d "$dir" ]; then
-    echo "No change folder $dir. Give the name of an active change." >&2
+  dir=$(active_change_folder "$2")
+  if [ -z "$dir" ]; then
+    echo "No change folder for $2 in $CHANGES_DIR/. Give the name of an active change." >&2
     exit 1
   fi
   case "$3" in *[!a-z0-9-]*|"") echo "Mock-up names use lowercase letters, digits and hyphens: $3" >&2; exit 1 ;; esac

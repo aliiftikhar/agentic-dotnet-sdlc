@@ -28,30 +28,41 @@ MARKER_STEPS = {
     "apply": "Build", "apply-change": "Build",
     "archive": "Archive", "archive-change": "Archive",
 }
-# Without a spec tool, the change-plan and change-apply skills mark the steps.
-PLAN_SKILL_STEPS = {"change-plan": "Plan", "change-apply": "Build"}
+# Without a spec tool, and with Spec Kit, the change-plan and change-apply skills mark the steps. With Spec
+# Kit they run its own skills, which people can also run themselves.
+PLAN_SKILL_STEPS = {
+    "change-plan": "Plan", "speckit-specify": "Plan", "speckit-clarify": "Plan", "speckit-plan": "Plan",
+    "speckit-tasks": "Plan", "speckit-checklist": "Plan", "speckit-analyze": "Plan",
+    "change-apply": "Build", "speckit-implement": "Build", "speckit-converge": "Build",
+}
 CI_AGENT = "Claude Code (CI)"
 CI_USAGE = "ci-usage.jsonl"
 TRUNK = {None, "", "HEAD", "main", "master"}
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
+NUMBER = r"\d{3,}(?:-\d{6})?-"  # what Spec Kit puts in front of a change's name: 004-, or 20260319-143022-
 CLAUDE_COMMAND = re.compile(r"<command-name>/?([^<]+)</command-name>")
 CLAUDE_ARGS = re.compile(r"<command-args>([^<]*)</command-args>", re.S)
-CODEX_MARKER = re.compile(r"\$(openspec-[a-z-]+|change-plan|change-apply|policy-review)\b([^\n]*)")
+CODEX_MARKER = re.compile(r"\$(openspec-[a-z-]+|speckit-[a-z-]+|change-plan|change-apply|policy-review)\b([^\n]*)")
 
 
 def change_layout(repo):
-    """CHANGES_DIR and ARCHIVE_DIR from scripts/change-layout.sh (the first assignment of each);
-    OpenSpec's folders when the file isn't there."""
-    layout = {"CHANGES_DIR": "openspec/changes", "ARCHIVE_DIR": "openspec/changes/archive"}
+    """SPEC_TOOL, CHANGES_DIR and ARCHIVE_DIR from scripts/change-layout.sh (the first assignment of each);
+    OpenSpec's when the file isn't there."""
+    layout = {"SPEC_TOOL": "openspec", "CHANGES_DIR": "openspec/changes", "ARCHIVE_DIR": "openspec/changes/archive"}
     path = Path(repo) / "scripts" / "change-layout.sh"
     if path.is_file():
         seen = set()
         for line in path.read_text().splitlines():
-            match = re.match(r"^(CHANGES_DIR|ARCHIVE_DIR)=(\S*)", line)
+            match = re.match(r"^(SPEC_TOOL|CHANGES_DIR|ARCHIVE_DIR)=(\S*)", line)
             if match and match.group(1) not in seen:
                 seen.add(match.group(1))
                 layout[match.group(1)] = match.group(2).strip("'\"")
     return layout
+
+
+def short_name(change, layout):
+    """The change's name without the number Spec Kit puts in front of its folder."""
+    return re.sub("^" + NUMBER, "", change) if layout["SPEC_TOOL"] == "speckit" else change
 
 
 def zero():
@@ -73,6 +84,14 @@ def marker_step(skill):
     return None
 
 
+def marker(skill, args, time):
+    """The event for a skill or command that marks a step. change-plan and Spec Kit's skills take the request in
+    free text, so there a hyphenated first word isn't always the name of a change."""
+    name = skill.strip().lstrip("/$")
+    return {"kind": "marker", "step": marker_step(skill), "args": args, "time": time,
+            "free_text": name == "change-plan" or name.startswith("speckit-")}
+
+
 KNOWN_CHANGES = set()  # names of the repo's changes, active and archived; set by build_report
 
 
@@ -83,18 +102,20 @@ def known_changes(repo):
     names = {p.name for p in folder.glob("*") if p.is_dir() and (archive is None or p != archive)}
     if archive:
         names |= {re.sub(r"^\d{4}-\d{2}-\d{2}-", "", p.name) for p in archive.glob("*") if p.is_dir()}
-    return names
+    return names | {short_name(n, layout) for n in names}
 
 
-def marker_target(args, change):
-    """'ours' if the marker's arguments name the change, 'other' if they name another, else None.
-    Another change is a first word that is one of the repo's change names (single words included),
-    or any other hyphenated name."""
-    if re.search(r"(?<![a-z0-9-])" + re.escape(change) + r"(?![a-z0-9-])", args or ""):
+def marker_target(ev, change):
+    """'ours' if the marker's arguments name the change (with or without Spec Kit's number), 'other' if they
+    name another, else None. Another change is a first word that is one of the repo's change names (single
+    words included), or any other hyphenated name; in free text, only if it's the whole text."""
+    args = ev["args"] or ""
+    if re.search(r"(?<![a-z0-9-])(?:" + NUMBER + ")?" + re.escape(change) + r"(?![a-z0-9-])", args):
         return "ours"
-    first = (args or "").strip().split()
-    word = first[0].rstrip(":,.;") if first else ""
-    if NAME_RE.fullmatch(word) and (word in KNOWN_CHANGES or "-" in word):
+    words = args.split()
+    first = words[0].rstrip(":,.;") if words else ""
+    hyphenated = "-" in first and (len(words) == 1 or not ev.get("free_text"))
+    if NAME_RE.fullmatch(first) and (first in KNOWN_CHANGES or hyphenated):
         return "other"
     return None
 
@@ -188,8 +209,7 @@ def claude_responses(path):
                     continue
                 inp = block.get("input") or {}
                 if block.get("name") == "Skill" and marker_step(inp.get("skill", "")):
-                    found.append({"kind": "marker", "step": marker_step(inp["skill"]), "args": inp.get("args", ""),
-                                  "time": entry.get("timestamp")})
+                    found.append(marker(inp["skill"], inp.get("args", ""), entry.get("timestamp")))
                 elif block.get("name") in ("Agent", "Task"):
                     found.append({"kind": "spawn", "id": block.get("id"), "type": inp.get("subagent_type"),
                                   "branch": entry.get("gitBranch"), "time": entry.get("timestamp")})
@@ -214,8 +234,7 @@ def claude_responses(path):
             command = CLAUDE_COMMAND.search(text or "")
             if command and marker_step(command.group(1)):
                 args = CLAUDE_ARGS.search(text)
-                events.append({"kind": "marker", "step": marker_step(command.group(1)),
-                               "args": args.group(1) if args else "", "time": entry.get("timestamp")})
+                events.append(marker(command.group(1), args.group(1) if args else "", entry.get("timestamp")))
             elif is_human_prompt(entry):
                 events.append({"kind": "prompt", "time": entry.get("timestamp")})
         elif kind == "cost-state":
@@ -233,7 +252,7 @@ def walk_session(events, change, branch):
     for ev in events:
         kind = ev["kind"]
         if kind == "marker":
-            target = marker_target(ev["args"], change)
+            target = marker_target(ev, change)
             if not seen_marker:
                 seen_marker = True
                 if target == "ours":
@@ -298,7 +317,7 @@ def marker_times(event_lists, change):
         for ev in events:
             if ev["kind"] != "marker":
                 continue
-            context = marker_target(ev["args"], change) or context
+            context = marker_target(ev, change) or context
             if context == "ours" and ev["step"] == "Build" and ev["time"] and (not apply_at or ev["time"] < apply_at):
                 apply_at = ev["time"]
             if context == "ours" and ev["step"] == "Archive" and ev["time"] and (not archive_at or ev["time"] > archive_at):
@@ -408,13 +427,13 @@ def codex_events(path, repo):
         elif entry.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "user":
             text = " ".join(c.get("text", "") for c in payload.get("content") or [] if isinstance(c, dict))
             # Codex also logs the context it injects (AGENTS.md, environment, skill bodies) as user messages.
-            # Their examples of $openspec-... are not invocations, so skip them before looking for markers.
+            # Their examples of $openspec-... and $change-plan aren't invocations, so skip them before looking for markers.
             if text.lstrip().startswith(("<", "# AGENTS.md")):
                 continue
             markers = CODEX_MARKER.findall(text)
             for name, args in markers:
                 if marker_step(name):
-                    events.append({"kind": "marker", "step": marker_step(name), "args": args, "time": time})
+                    events.append(marker(name, args, time))
             if not markers:
                 events.append({"kind": "prompt", "time": time})
         elif payload.get("type") == "token_count" and payload.get("info"):
@@ -451,7 +470,7 @@ def state_at(events, time, change):
             break
         if ev["kind"] == "marker":
             step = ev["step"]
-            context = marker_target(ev["args"], change) or context
+            context = marker_target(ev, change) or context
         elif ev["kind"] == "prompt":
             step = {"Archive": "PR and review", "Policy review": "Build"}.get(step, step)
     return step, context
@@ -508,6 +527,9 @@ def change_dir(change):
     active = REPO / layout["CHANGES_DIR"] / change
     if active.is_dir():
         return active
+    if layout["SPEC_TOOL"] == "speckit":  # the latest <number>-<change>
+        numbered = [p for p in active.parent.glob("*-" + change) if p.is_dir() and short_name(p.name, layout) == change]
+        return sorted(numbered)[-1] if numbered else None
     if not layout["ARCHIVE_DIR"]:
         return None
     archived = sorted((REPO / layout["ARCHIVE_DIR"]).glob("*-" + change))
@@ -522,6 +544,7 @@ def current_branch():
 def build_report(change, branch, claude_dir, codex_dir, prices, repo=REPO, today=None, known=None, ci_usage=()):
     global KNOWN_CHANGES
     KNOWN_CHANGES = set(known) if known is not None else known_changes(repo)
+    title, change = change, short_name(change, change_layout(repo))
     rows = defaultdict(zero)
     costs = defaultdict(float)
     unpriced = set()
@@ -547,7 +570,7 @@ def build_report(change, branch, claude_dir, codex_dir, prices, repo=REPO, today
             line.get("cost"))
 
     order = {s: i for i, s in enumerate(STEP_ORDER)}
-    lines = [f"# Cost: {change}", "",
+    lines = [f"# Cost: {title}", "",
              f"Estimated from agent session logs (local, and CI runs recorded in `ci-usage.jsonl`) on {today or datetime.date.today().isoformat()}, "
              f"prices from `scripts/model-prices.json` ({prices.get('updated', 'undated')}). "
              "API-equivalent: what the same tokens would cost on the API, not a subscription bill.", "",
@@ -590,7 +613,7 @@ def build_report(change, branch, claude_dir, codex_dir, prices, repo=REPO, today
 
 def record_ci(claude_dir, repo, prices, step, run_id):
     """Per (step, model) usage of every Claude Code session on this runner for this checkout: one CI run.
-    Steps start at `step` and follow the OpenSpec step markers; verifier subagents count as Verify, other
+    Steps start at `step` and follow the step markers; verifier subagents count as Verify, other
     subagents take the step of the call that started them."""
     sums, costs, unpriced = defaultdict(zero), defaultdict(float), set()
 

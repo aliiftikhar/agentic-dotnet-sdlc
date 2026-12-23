@@ -196,9 +196,12 @@ class CopilotTests(unittest.TestCase):
         folder = Path(tempfile.mkdtemp())
         (folder / "scripts" / "lib").mkdir(parents=True)
         (folder / "scripts" / "mutation-check.sh").write_text("")
+        (folder / ".specify/scripts/bash").mkdir(parents=True)
+        (folder / ".specify/scripts/bash/setup-plan.sh").write_text("")
         rules = eval_run.copilot_allowed(folder)
         for rule in ("write", "shell(dotnet:*)", "shell(git:*)", "shell(openspec:*)",
-                     "shell(scripts/mutation-check.sh:*)", "shell(./scripts/mutation-check.sh:*)"):
+                     "shell(scripts/mutation-check.sh:*)", "shell(./scripts/mutation-check.sh:*)",
+                     "shell(.specify/scripts/bash/setup-plan.sh:*)"):
             self.assertIn(rule, rules)
         self.assertFalse(any("lib" in r for r in rules))
         self.assertFalse(any(r.startswith(("shell(docker", "shell(python3", "shell(mv", "shell(bash", "shell(sed"))

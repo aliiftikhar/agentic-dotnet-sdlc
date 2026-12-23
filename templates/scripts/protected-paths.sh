@@ -5,6 +5,10 @@
 # The list below is the kit's own; the project adds its own paths under "protected" in repo-profile.json,
 # and the migrations folder is always included. Keep the "ask" rules in .claude/settings.json the same
 # (the migrations folder is a "deny" rule there: migrations come only from `dotnet ef migrations add`).
+# kit:if speckit
+# The rules there name the folders in .specify/, not all of it: the skills write .specify/feature.json, the
+# git-ignored note of which change is being worked on.
+# kit:end
 # Entries are shell patterns matched against the start of each changed path.
 # A new or changed NuGet package (PackageReference in a .csproj, PackageVersion in a .props file) needs it too.
 protected=(
@@ -13,6 +17,9 @@ protected=(
   .claude/
   .codex/
   .agents/
+# kit:if speckit
+  .specify/
+# kit:end
   scripts/
   .config/dotnet-tools.json
   dotnet-tools.json

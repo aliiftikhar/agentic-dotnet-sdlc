@@ -23,7 +23,27 @@ Every change, of any size, goes through OpenSpec. Claude Code invokes the steps 
 | Archive | `/opsx:archive` | `$openspec-archive-change` | Merges the change's specs into `openspec/specs/` and moves it to `openspec/changes/archive/` |
 
 - Stop after propose and wait for the repo owner to approve before applying.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+## Specs and Workflows (GitHub Spec Kit)
+
+Every change, of any size, goes through [GitHub Spec Kit](https://github.com/github/spec-kit), in a folder of its own: `specs/<number>-<name>/`, where `<name>` is short, lowercase and hyphenated (e.g. `specs/004-add-order-notes/`). Scripts and agents take the change name with or without the number. The steps are skills: Claude Code invokes them as `/<skill>`, Codex as `$<skill>`.
+
+| Step | Claude Code | Codex | What it does |
+|------|-------------|-------|--------------|
+| Plan | `/change-plan` | `$change-plan` | Runs Spec Kit's specify, plan, tasks and analyze steps in one go: writes `spec.md`, `plan.md`, `tasks.md` and `analysis.md` |
+| Ask about the spec (optional) | `/speckit-clarify` | `$speckit-clarify` | Asks the owner about what's unclear in `spec.md` and writes the answers into it |
+| Check the requirements (optional) | `/speckit-checklist` | `$speckit-checklist` | Writes a checklist about the requirements for the owner to tick; the build waits until it's ticked |
+| Revise the plan | `/change-plan` | `$change-plan` | Changes the plan files, keeps them consistent and analyzes them again; never edits code |
+| Apply | `/change-apply` | `$change-apply` | Runs Spec Kit's implement step: builds `tasks.md` and ticks tasks off |
+| Find missing work (optional) | `/speckit-converge` | `$speckit-converge` | Compares the code with the plan and adds a task for whatever isn't built yet |
+| Verify | `verifier` subagent | `verifier` custom agent | Checks the change against its spec, plan and tasks with a fresh context; writes `verification.md` |
+
+- `change-plan` and `change-apply` run Spec Kit's own skills with this repository's rules added. Where a Spec Kit skill says something else (e.g. that tests are optional), those two and this document win. Every Spec Kit skill reads `.specify/memory/constitution.md`, which points back here.
+- Stop after the plan and wait for the repo owner to approve before applying. One approval covers the spec, the plan and the tasks; stop earlier only for a question that changes what gets built.
+- `.specify/` (Spec Kit's scripts, templates and the constitution) is a protected path, like `scripts/`. Only `.specify/feature.json`, the git-ignored note of which change is being worked on, is written as you go.
+<!-- kit:end -->
+<!-- kit:if none -->
 ## Specs and Workflows (plan file)
 
 Every change, of any size, starts with a plan: `changes/<name>/plan.md`, where `<name>` is short, lowercase and hyphenated (e.g. `add-order-notes`). There is no spec tool; the steps are skills, Claude Code invokes them as `/<skill>`, Codex as `$<skill>`.
@@ -51,8 +71,14 @@ Every change, of any size, starts with a plan: `changes/<name>/plan.md`, where `
 <!-- kit:end -->
 - Commit the artifacts with the code and link the archived change in the PR. `scripts/spec-check.sh` must pass.
 - **no-spec:** only when the repo owner says a change is no-spec, skip OpenSpec for it and open the PR with `gh pr create --label no-spec`. Never add the label because the check failed. The other checks still apply.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+- The change folder stays in `specs/` after merge, as the record of what was planned and checked. There is no archive step.
+<!-- kit:end -->
+<!-- kit:if none -->
 - The change folder stays in `changes/<name>/` after merge, as the record of what was planned and checked.
+<!-- kit:end -->
+<!-- kit:if !openspec -->
 <!-- kit:if cost-report -->
 - After a passing verdict, run `scripts/cost-report.sh <change-name>`, commit the `cost.md` it writes, and paste its table into the PR's **Cost** section (see "Cost report" below).
 <!-- kit:end -->

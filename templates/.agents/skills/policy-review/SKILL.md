@@ -23,7 +23,12 @@ Review whatever exists: only the plan before building, the plan and diff before 
 5. **Logging and errors.** No personal data or payment details in logs, exception messages or analytics events.
 6. **Payments and subscriptions.** Changes to subscription checks, trial limits or payment flows keep paid features behind a valid subscription.
 7. **Retention.** New stored data has an obvious reason to exist; note if nothing ever deletes it.
+<!-- kit:if speckit -->
+8. **Agent harness.** If the change touches `.github/`, `.claude/`, `.agents/`, `.codex/`, `.specify/`, `scripts/` or `docs/sdlc.md`, check it against `docs/agent-threat-model.md`: which threats it affects, whether it weakens a control, and whether the threat model needs updating.
+<!-- kit:end -->
+<!-- kit:if !speckit -->
 8. **Agent harness.** If the change touches `.github/`, `.claude/`, `.agents/`, `.codex/`, `scripts/` or `docs/sdlc.md`, check it against `docs/agent-threat-model.md`: which threats it affects, whether it weakens a control, and whether the threat model needs updating.
+<!-- kit:end -->
 
 ## Output
 

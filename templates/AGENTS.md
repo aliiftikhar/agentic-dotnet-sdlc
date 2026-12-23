@@ -12,7 +12,11 @@ Every change follows `docs/sdlc.md`. Read it before starting any change, and fol
 
 <!-- kit:if openspec -->
 - **Plan first**, with OpenSpec (`/opsx:propose` in Claude Code, `$openspec-propose` in Codex). Stop after the plan and wait for the repo owner to approve it before writing code.
-<!-- kit:else -->
+<!-- kit:end -->
+<!-- kit:if speckit -->
+- **Plan first**, with the `change-plan` skill, which runs Spec Kit's specify, plan, tasks and analyze steps in one go. Stop after the plan and wait for the repo owner to approve it before writing code.
+<!-- kit:end -->
+<!-- kit:if none -->
 - **Plan first**, with the `change-plan` skill. Stop after the plan and wait for the repo owner to approve it before writing code.
 <!-- kit:end -->
 - **Bug fixes** go on a `fix/` branch and start with a failing test, committed on its own.

@@ -21,6 +21,11 @@
       "Edit(/.claude/**)",
       "Edit(/.codex/**)",
       "Edit(/.agents/**)",
+// kit:if speckit
+      "Edit(/.specify/memory/**)",
+      "Edit(/.specify/scripts/**)",
+      "Edit(/.specify/templates/**)",
+// kit:end
       "Edit(/scripts/**)",
       "Edit(/.config/dotnet-tools.json)",
       "Edit(/dotnet-tools.json)",
