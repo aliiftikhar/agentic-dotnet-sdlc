@@ -17,7 +17,7 @@ v2 makes the agent agree what it's building. v2.5 checks that it built that, wit
 ## Setup
 
 1. **Verifier:** copy `.agents/agents/verifier.md` (the instructions), `.claude/agents/verifier.md` and `.codex/agents/verifier.toml` (both point to it). Copy the Verify row and step from "Specs and Workflows" in `templates/docs/sdlc.md`, and the verifier lines in the PR template.
-2. **Bug fixes:** copy the "Bug fixes" section of `templates/docs/sdlc.md`, `.claude/hooks/protect-failing-test.sh` and its hook in `.claude/settings.json`, and the bug-fix rule in `templates/openspec/config.yaml`.
+2. **Bug fixes:** copy the "Bug fixes" section of `templates/docs/sdlc.md`, `.claude/hooks/protect-failing-test.sh` and its hook in `.claude/settings.json`, and the bug-fix rule in `templates/openspec/config.yaml` (without OpenSpec, `change-plan` has it).
 3. **Spec check:** replace `scripts/spec-check.sh` with the v2.5 version and list your test folders and UI files in `repo-profile.json`.
 4. **UI screenshots and mock-ups** (skip if you have no web UI):
    - copy `scripts/ui-screenshots.sh`, `scripts/ui-mockups.sh` and `scripts/ui-mockup-template.html`, and fill in `ui` in `repo-profile.json` (files, apps, ports, sign-in path);
@@ -25,7 +25,7 @@ v2 makes the agent agree what it's building. v2.5 checks that it built that, wit
    - install Chromium for Playwright once: `npx playwright@<version> install chromium`;
    - make the template look like your app: link your stylesheets (the global CSS and the layout's scoped `.razor.css` files), paste your layout's rendered markup with made-up names and an empty `<main>`, then draw one existing page and compare it with a real screenshot;
    - if the app has sign-in, the owner runs `scripts/ui-screenshots.sh --login` once and signs in with a test account; `--setup-guest` saves a guest past any first-visit prompt;
-   - copy the "UI changes" section of `templates/docs/sdlc.md`, the UI rules in `templates/openspec/config.yaml` and the Screenshots section of the PR template.
+   - copy the "UI changes" section of `templates/docs/sdlc.md`, the UI rules in `templates/openspec/config.yaml` (without OpenSpec, `change-plan` has them) and the Screenshots section of the PR template.
 5. **Format check:** copy `.editorconfig`, `global.json` (pin the SDK you use; different SDK versions format differently), `scripts/format-check.sh`, the format step in `.claude/hooks/verify-changes.sh` and in `.github/workflows/ci.yml`. Run `scripts/format-check.sh --fix --all` once and commit the result on its own, so later diffs stay clean.
 6. **Guards:** copy the `permissions` block of `templates/.claude/settings.json`, `scripts/protected-paths.sh` (same list as the `ask` rules), `.github/workflows/protected-paths.yml`, and the deny and protected-path rules under "Branches, pull requests and protected paths" in `templates/docs/sdlc.md`. Create a `protected-ok` label in GitHub.
 7. **Prove each one fails** before trusting it: a change with no `verification.md`; a `fix/` branch whose test comes after the fix; a `.razor` change with no mock-up, or with the mock-up in the same commit; a PR that touches `scripts/`.
@@ -37,7 +37,7 @@ v2 makes the agent agree what it's building. v2.5 checks that it built that, wit
 2. **Apply.** On a `fix/` branch, the first commit is the failing test alone, recorded in `failing-test.md`. 
 3. **Review.** The policy review, and any review the repository's `AGENTS.md` asks for (such as a standards review), run now, because what they find changes code. Then, for a UI change, the agent commits the code and runs `scripts/ui-screenshots.sh` for the routes in `tasks.md`.
 4. **Verify.** With everything committed, the agent starts the verifier with only the change name. The verifier reads the change files and the diff, runs the cited tests, opens the screenshots and mock-ups, and writes `verification.md`: `PASS`, `PASS WITH MANUAL CHECKS` or `FAIL` with the gaps. The building agent fixes the gaps, commits and starts it again. The report records the commit it checked, and the spec check fails if code changes after it.
-5. **Archive, PR.** As in v2. The PR lists the verdict, the manual checks, and the mock-ups next to the screenshots.
+5. **Archive (with OpenSpec), PR.** As in v2. The PR lists the verdict, the manual checks, and the mock-ups next to the screenshots.
 
 See [`examples/add-order-note/verification.md`](examples/add-order-note/verification.md) for a verifier report.
 

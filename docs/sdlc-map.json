@@ -1,15 +1,15 @@
 {
   "title": "Agentic SDLC map",
-  "subtitle": "How a change moves through the kit, as of v5. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.",
-  "next_release": "v5",
+  "subtitle": "How a change moves through the kit, as of v5.1. Top: the two ways to start a change. Grid: the six stages both ways go through. Orange points apply to agent runs only; the purple arrow goes back to Build; dashed arrows skip a stage with no-spec; the green loop tests the harness itself.",
+  "next_release": "v5.1",
   "paths": {
     "title": "Two ways to run the same flow",
     "note": "Both ways go through the same six stages below: the same rules, checks and gates",
     "lanes": [
       {"name": "On your machine", "sub": "you drive the agent", "style": "local", "steps": [
         {"text": "You pick an issue, or write a request"},
-        {"text": "You run /opsx:propose and approve the plan in your session"},
-        {"text": "Agent builds on a feature branch (/opsx:apply)"},
+        {"text": "You run /opsx:propose or /change-plan and approve the plan in your session"},
+        {"text": "Agent builds on a feature branch (/opsx:apply or /change-apply)"},
         {"text": "Reviews, verifier and archive, in your session"},
         {"text": "Agent opens the PR; CI and Codex review it", "loop": "you ask for fixes in your session"},
         {"text": "You merge"}
@@ -30,23 +30,23 @@
       "name": "1 · Request",
       "Who": ["Owner"],
       "Produces": ["Issue or plain request with acceptance criteria", "@agent:plan label on the issue"],
-      "Rules": ["docs/sdlc.md: every change goes through the spec tool chosen at install (OpenSpec, or a plan.md)"],
+      "Rules": ["docs/sdlc.md: every change goes through the spec tool chosen at install (OpenSpec, GitHub Spec Kit, or a plan.md)"],
       "Fed by": ["ISSUE_TEMPLATE/change-request.md"],
       "Checks": ["Owner reads the request"],
       "Gates": ["Owner decides what gets built", "@Only AGENT_USERS can label, on issues they opened (agent_gate.py)"]
     },
     {
       "name": "2 · Plan",
-      "Who": ["Agent proposes (/opsx:propose)", "Owner approves or asks for changes (/opsx:update)", "@CI agent opens a plan PR into the build branch; owner comments, then merges it"],
-      "Produces": ["openspec/changes/<name>/: proposal.md, specs/, design.md, tasks.md", "Or, with no spec tool: changes/<name>/plan.md (/change-plan)", "UI: mockups/ (desktop + phone)"],
+      "Who": ["Agent proposes (/opsx:propose or /change-plan)", "Owner approves or asks for changes (/opsx:update)", "@CI agent opens a plan PR into the build branch; owner comments, then merges it"],
+      "Produces": ["openspec/changes/<name>/: proposal.md, specs/, design.md, tasks.md", "With GitHub Spec Kit: specs/<number>-<name>/ with spec.md, plan.md, tasks.md, analysis.md (/change-plan)", "With no spec tool: changes/<name>/plan.md (/change-plan)", "UI: mockups/ (desktop + phone)"],
       "Rules": ["openspec/config.yaml", "docs/sdlc.md: Specs and Workflows"],
       "Fed by": ["Living specs (openspec/specs/)", "Root and project AGENTS.md", "The code"],
-      "Checks": ["openspec validate --strict", "Proposal flags personal data, auth, payments, AI providers", "UI mock-up rendered with the app's own CSS, no app running"],
+      "Checks": ["openspec validate --strict; with Spec Kit, its analyze step on every plan", "Proposal flags personal data, auth, payments, AI providers", "UI mock-up rendered with the app's own CSS, no app running"],
       "Gates": ["Agent stops after propose", "Owner approves the plan and the mock-up", "spec-check.sh: mock-up committed before UI code", "@Merging the plan PR is the approval that starts the build"]
     },
     {
       "name": "3 · Build",
-      "Who": ["Agent applies on a branch (/opsx:apply)", "@Build run in GitHub Actions (Claude Code, Sonnet, auto mode)"],
+      "Who": ["Agent applies on a branch (/opsx:apply or /change-apply)", "@Build run in GitHub Actions (Claude Code, Sonnet, auto mode)"],
       "Produces": ["Code and tests", "Ticked tasks.md", "Bug fix: failing test committed first, failing-test.md",
         "Model change: one migration from dotnet ef migrations add",
         "@Draft PR into main, opened before any code; a push per step"],
@@ -58,7 +58,7 @@
     },
     {
       "name": "4 · Check",
-      "Who": ["Agent: policy-review and the repository's own reviews", "Verifier subagent last (fresh context), then archive (/opsx:archive)"],
+      "Who": ["Agent: policy-review and the repository's own reviews", "Verifier subagent last (fresh context), then archive (/opsx:archive; OpenSpec only)"],
       "Produces": ["verification.md with a verdict", "policy-review.md", "Spec merged into openspec/specs/", "screenshots/ and screenshots.md"],
       "Rules": [".agents/agents/verifier.md", "skills/policy-review", "@docs/agent-threat-model.md: the policy review checks harness changes against it"],
       "Fed by": ["Change name and diff only, never the builder's summary", "Saved test session (.auth/, owner signs in once)"],

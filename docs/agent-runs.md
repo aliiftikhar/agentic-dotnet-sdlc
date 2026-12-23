@@ -1,6 +1,6 @@
 # Agent runs from issues
 
-Label an issue `agent:plan` and Claude Code, running in GitHub Actions, takes it through the same flow you'd drive on your machine: it writes the OpenSpec plan as a PR for you to review, builds once you merge that plan (in a draft PR into `main`, so you see every commit), verifies, marks the PR ready, and fixes review comments. You review and merge; you never type a prompt.
+Label an issue `agent:plan` and Claude Code, running in GitHub Actions, takes it through the same flow you'd drive on your machine: it writes the plan as a PR for you to review, builds once you merge that plan (in a draft PR into `main`, so you see every commit), verifies, marks the PR ready, and fixes review comments. You review and merge; you never type a prompt.
 
 Working on your machine doesn't change. Both ways use the same `AGENTS.md`, skills, hooks and checks; see the [SDLC map](sdlc-map.md).
 
@@ -12,7 +12,7 @@ Issue ──label agent:plan──▶ plan run ──▶ plan PR (agent/<n>-<slu
                                               │◀──────────────────────────────┘
                                               ▼  you merge the plan PR = approval
                                          build run: draft PR into main first, then apply, tests,
-                                         verifier, policy review, screenshots, archive, cost report
+                                         policy review, screenshots, verifier, archive, cost report
                                               │  stopped? you comment on the draft ──▶ resume run ──┐
                                               │◀────────────────────────────────────────────────────┘
                                               ▼  gh pr ready (spec and mutation checks)
@@ -23,10 +23,10 @@ Issue ──label agent:plan──▶ plan run ──▶ plan PR (agent/<n>-<slu
                                          you merge
 ```
 
-1. **Label.** An agent user adds `agent:plan` to an issue an agent user opened. The workflow creates `agent/<issue>-<slug>` (the build branch) from `main`, and `agent/<issue>-<slug>-plan` from it. The slug is the first five words of the title and is also the OpenSpec change name.
-2. **Plan PR.** The agent writes the proposal, design, tasks and spec deltas (and mock-ups for UI changes) and opens a PR from the plan branch into the build branch, with a summary, open questions, its confidence and the cost so far.
+1. **Label.** An agent user adds `agent:plan` to an issue an agent user opened. The workflow creates `agent/<issue>-<slug>` (the build branch) from `main`, and `agent/<issue>-<slug>-plan` from it. The slug is the first five words of the title and is also the change name.
+2. **Plan PR.** The agent writes the plan with the spec tool you chose (and mock-ups for UI changes) and opens a PR from the plan branch into the build branch, with a summary, open questions, its confidence and the cost so far.
 3. **Revise.** Each comment or review on the plan PR starts a revision run, which updates the plan, pushes and replies.
-4. **Approve by merging.** Merging the plan PR starts the build run. It updates the build branch from `main`, opens the PR into `main` as a draft, then applies, verifies, runs the policy review, takes screenshots for UI changes, archives, records the cost, fills in the PR and marks it ready (`gh pr ready`, which runs the spec and mutation hooks). A workflow step then posts `@codex review` from your account. If the run ends with the PR still a draft, or with no PR, the workflow comments saying so.
+4. **Approve by merging.** Merging the plan PR starts the build run. It updates the build branch from `main`, opens the PR into `main` as a draft, then applies, runs the policy review, takes screenshots for UI changes, verifies, archives (with OpenSpec), records the cost, fills in the PR and marks it ready (`gh pr ready`, which runs the spec and mutation hooks). A workflow step then posts `@codex review` from your account. If the run ends with the PR still a draft, or with no PR, the workflow comments saying so.
 5. **Resume.** A comment or review on the PR while it's a draft starts a resume run: it handles the comments, works out from the branch which build steps are done (ticked tasks, verdict, policy review, archive, cost), finishes the rest and marks the PR ready. The kind of run depends only on the PR's state when the run starts, never on the comment's wording.
 6. **Fix.** Review comments on the ready PR start fix runs, and so does a Codex review with findings (capped per PR). A comment that a check failed is enough: fix runs can read CI logs. You merge.
 

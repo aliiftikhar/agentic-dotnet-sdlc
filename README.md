@@ -2,11 +2,11 @@
 
 A starter kit for running an **agentic software development lifecycle** in a .NET repository: coding agents (Codex, Claude Code) work on branches and open pull requests, checks run at every step, an AI reviewer comments, and a human merges.
 
-Everything here has been used on a real production .NET SaaS before being added. The kit grows one tested step at a time.
+Everything here has been used on a real production .NET SaaS before being added, except where it says otherwise. The kit grows one tested step at a time.
 
 ## Get started
 
-**You need:** git, the .NET SDK, Python 3.9+, the GitHub CLI (`gh`, signed in), and Claude Code or Codex (signed in). Node.js 22.12+ too if you choose OpenSpec.
+**You need:** git, the .NET SDK, Python 3.9+, the GitHub CLI (`gh`, signed in), and Claude Code or Codex (signed in). For the spec tool: Node.js 22.12+ for OpenSpec, or [uv](https://docs.astral.sh/uv/) for GitHub Spec Kit.
 
 **1. Install the setup skill (once per machine).**
 In Claude Code (2.1.275 or later):
@@ -30,7 +30,7 @@ npx skills add aliiftikhar/agentic-dotnet-sdlc --skill agentic-sdlc-setup
 > Set up the agentic SDLC kit in this repo.
 
 It looks at your solution, then asks you:
-- **Spec tool:** OpenSpec (recommended), or none (a plain `plan.md` per change);
+- **Spec tool:** OpenSpec (recommended), GitHub Spec Kit, or none (a plain `plan.md` per change). The steps, your approval and the checks are the same for all three;
 - **Agents:** Claude Code, Codex, or both;
 - **Modules:** mutation testing, UI mock-ups and screenshots, EF Core migrations, cost report, harness evals, agent runs from issues. It picks the ones your code calls for and asks about the rest;
 - **Anything it couldn't find** in your `AGENTS.md`, your standards or the code.
@@ -45,7 +45,7 @@ Then it works on a `chore/agentic-sdlc-setup` branch: installs the kit, fills in
 
 **6. Make your first change.** Ask the agent for something small, e.g. *"Add a health endpoint that returns the app version."* It writes the plan and stops. You approve, it builds with tests, a fresh verifier checks it against the plan, it opens the PR, CI and the AI reviewer check it, and you merge. With agent runs, open an issue and add the `agent:plan` label instead.
 
-**Other developers on the team** don't need the skill. After cloning, they run `git config core.hooksPath .githooks` (and `dotnet tool restore`, and install the OpenSpec CLI if you use it), then work through the agent as in step 6.
+**Other developers on the team** don't need the skill. After cloning, they run `git config core.hooksPath .githooks` (and `dotnet tool restore`, and install the OpenSpec CLI if you use it; Spec Kit needs nothing more), then work through the agent as in step 6.
 
 **Later:** say *"Update the agentic SDLC kit"* to get a newer version as a PR. Your own edits are kept, and clashes are marked for you to resolve.
 
@@ -97,7 +97,7 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 
 | Path | What it is |
 |------|------------|
-| `templates/docs/sdlc.md` ("Specs and Workflows") | Every change goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec): propose, owner approval, apply, policy review, archive; `no-spec` for changes the owner exempts (since v4, a plain `plan.md` is the other choice) |
+| `templates/docs/sdlc.md` ("Specs and Workflows") | Every change goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec): propose, owner approval, apply, policy review, archive; `no-spec` for changes the owner exempts (since v4 you can choose a plain `plan.md` instead, and since v5.1 GitHub Spec Kit) |
 | `templates/openspec/config.yaml` | Project context and rules OpenSpec adds to every proposal, design and task list |
 | `templates/.agents/skills/` | Skills for Codex and Claude Code: `policy-review` (security and personal data) |
 | `templates/.claude/skills/` | Symlinks to the same skills, so Claude Code reads them too |
@@ -191,17 +191,27 @@ See the **[SDLC map](docs/sdlc-map.md)** for every stage in detail: who does the
 
 The use-case module (MediatR skills and architecture tests) is gone: how use cases are written belongs to the repository. An update leaves its files in place as yours.
 
+### v5.1: GitHub Spec Kit as a spec tool
+
+| Path | What it is |
+|------|------------|
+| `templates/.agents/skills/change-plan/`, `change-apply/` | **`--spec speckit`:** the same loop with [GitHub Spec Kit](https://github.com/github/spec-kit). `change-plan` runs its specify, plan, tasks and analyze steps in one go and stops once, for your approval; `change-apply` runs its implement step. How it fits together: [docs/install.md](docs/install.md#with-github-spec-kit) |
+| `templates/.specify/memory/constitution.md` | Spec Kit's constitution, which only points to `AGENTS.md` and `docs/sdlc.md`, so each rule stays in one place |
+| `templates/scripts/change-layout.sh` | Finds a change in `specs/<number>-<name>/` with or without its number, for the spec check, UI scripts, failing-test hook, cost report and eval runner |
+| `templates/.claude/hooks/protect-failing-test.sh` | Once a bug fix is merged, its test can change again (without an archive step, it stayed locked) |
+
+Tested on a trial solution, not yet on a production codebase.
+
 ## Using it
 
 Install with the setup skill (see [Get started](#get-started)), or run `tools/install.py` yourself ([docs/install.md](docs/install.md)). Either way:
 
 1. **Run every build, test and check** on the setup branch before trusting it.
-2. Do the owner-only setup for your options: the AI reviewer (`docs/codex-review.md`), labels and guards (`docs/enforced-checks.md`, `docs/verification.md`), OpenSpec (`docs/spec-driven.md`), harness evals (`docs/evals.md`), models per step (`docs/model-per-step.md`), the cost report (`docs/cost-report.md`) and agent runs (`docs/agent-runs.md`). The setup PR lists the ones you need.
+2. Do the owner-only setup for your options: the AI reviewer (`docs/codex-review.md`), labels and guards (`docs/enforced-checks.md`, `docs/verification.md`), OpenSpec (`docs/spec-driven.md`) or Spec Kit (`docs/install.md`), harness evals (`docs/evals.md`), models per step (`docs/model-per-step.md`), the cost report (`docs/cost-report.md`) and agent runs (`docs/agent-runs.md`). The setup PR lists the ones you need.
 3. Put the setup itself through the loop as your first PR, with the `no-spec` and `protected-ok` labels.
 
 ## Roadmap
 
-- More spec tools to choose from at install, starting with [GitHub Spec Kit](https://github.com/github/spec-kit)
 - Auto-merge for low-risk PRs, once written risk rules and a track record exist
 - A reusable CI workflow
 

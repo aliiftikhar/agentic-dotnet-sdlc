@@ -61,7 +61,7 @@ The summary compares the run with the previous one at the **same agent, step mod
 
 ## Codex and Claude Code specifics
 
-- **Claude Code:** `claude -p --output-format json --permission-mode acceptEdits --allowedTools <list>`, then `--resume <session_id>`. The allow-list covers `dotnet`, `git`, `scripts/*`, `openspec`, `npx` and read-only shell commands. The repo's deny and ask rules still apply. Cost and tokens come from the JSON.
+- **Claude Code:** `claude -p --output-format json --permission-mode acceptEdits --allowedTools <list>`, then `--resume <session_id>`. The allow-list covers `dotnet`, `git`, `scripts/*`, `openspec`, Spec Kit's `.specify/scripts/*`, `npx` and read-only shell commands. The repo's deny and ask rules still apply. Cost and tokens come from the JSON.
 - **Codex:** `codex exec --json -C <folder>`, then `codex exec resume <thread_id>`. Both run with the `workspace-write` sandbox, network on and `approval_policy="never"`. The extra writable roots are the snapshot's `.git`, the NuGet and .NET folders, and the system temp folder. Codex reports tokens but not cost.
 
 ## Lessons from using this on a real codebase
