@@ -3,7 +3,7 @@
 # Where change folders live and what they hold comes from scripts/change-layout.sh.
 # 1. Code changes must come with a change folder changed on the same branch, active ($CHANGES_DIR/<name>/)
 #    or archived ($ARCHIVE_DIR/<date>-<name>/), holding $REQUIRED_DOCS (with OpenSpec, also at least
-#    one specs/<capability>/spec.md; with Spec Kit, the analysis of the plan), and a verification.md from the verifier agent with a passing verdict,
+#    one specs/<capability>/spec.md), and a verification.md from the verifier agent with a passing verdict,
 #    given at a commit on the branch (Verified at:) with no code change after it.
 # 2. Plan matches diff: every changed file must be named in $PLAN_DOCS.
 #    Files named there but not changed are listed as a warning.
