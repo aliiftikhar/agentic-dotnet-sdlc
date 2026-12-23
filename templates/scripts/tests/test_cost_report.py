@@ -124,6 +124,23 @@ class CostReportTests(unittest.TestCase):
         self.assertEqual(tokens, 6_000_000)
         self.assertIn("Total tokens: 6,000,000. Total estimated cost: $120.00.", text)
 
+    def test_plan_asked_for_in_plain_words_on_main(self):
+        def session(branch):
+            return [
+                prompt("I want a note on orders", "main"),
+                response("m0", "main", tools=[skill("change-plan", "Add a short note to orders")]),
+                response("m1", "main", tools=[{"id": "t1", "name": "Agent", "input": {"subagent_type": "Explore"}}]),        # reading, before the branch exists
+                response("m2", branch, tools=[skill("change-apply", "")]),
+                response("m3", branch),
+            ]
+        for name, branch in (("s1", "feat/a"), ("s2", "feat/b")):
+            self.logs.session(name, session(branch))
+            self.logs.subagent(name, "x", "Explore", "t1", [response("sub", branch)])
+        _, cost, _, rows = self.logs.report()
+        self.assertEqual(rows[("Plan", "claude-opus-5-5")][6], "3,000,000", "m0, m1 and the subagent")
+        self.assertEqual(rows[("Build", "claude-opus-5-5")][6], "2,000,000")
+        self.assertAlmostEqual(cost, 100.0, msg="the other session went on to another change's branch")
+
     def test_later_session_on_branch_takes_step_from_time(self):
         self.logs.session("s1", [
             response("m1", "main", tools=[skill("opsx:propose", "add-a")], time="2026-11-20T09:00:00Z"),

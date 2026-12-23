@@ -247,23 +247,29 @@ def walk_session(events, change, branch):
     """Yield (event, step) for the responses that belong to the change, and the spawn steps by id."""
     counted, spawns = [], {}
     context, step, seen_marker = None, "Plan", False
-    pending = []  # responses before the session's first marker
-    pending_spawns, spawns_branch = [], {}
+    # Responses and subagents on the main branch before anything says which change they're for. They count as
+    # Plan once the session names our change, or moves to its branch after a plan was asked for in plain words.
+    pending, pending_spawns = [], []
+
+    def claim():
+        counted.extend((p, "Plan") for p in pending)
+        for sid in pending_spawns:
+            spawns[sid] = (spawns[sid][0], "Plan", True, spawns[sid][3])
+        drop()
+
+    def drop():
+        pending.clear()
+        pending_spawns.clear()
+
     for ev in events:
         kind = ev["kind"]
         if kind == "marker":
             target = marker_target(ev, change)
-            if not seen_marker:
-                seen_marker = True
-                if target == "ours":
-                    counted.extend((p, "Plan") for p in pending if p["branch"] in TRUNK or p["branch"] == branch)
-                    # Subagents started in that discussion (e.g. an investigation) count as Plan too.
-                    for sid in pending_spawns:
-                        kind_, _, _, time_ = spawns[sid]
-                        on = spawns_branch[sid] in TRUNK or spawns_branch[sid] == branch
-                        spawns[sid] = (kind_, "Plan", on, time_)
-                pending = []
-                pending_spawns = []
+            if target == "ours":
+                claim()
+            elif target == "other" or (not seen_marker and ev["step"] != "Plan"):
+                drop()
+            seen_marker = True
             if target is not None:
                 context = target
             step = ev["step"]
@@ -273,24 +279,25 @@ def walk_session(events, change, branch):
             elif step == "Policy review":
                 step = "Build"
         elif kind == "spawn":
-            if not seen_marker:
-                # Like the responses around it: on the branch, its step is decided by time; off it, it waits
-                # for the session's first marker.
-                spawns[ev["id"]] = (ev["type"], None, ev.get("branch") == branch and branch not in TRUNK, ev.get("time"))
-                spawns_branch[ev["id"]] = ev.get("branch")
-                if not spawns[ev["id"]][2]:
-                    pending_spawns.append(ev["id"])
-            else:
-                spawns[ev["id"]] = (ev["type"], step, belongs(ev.get("branch"), context, branch, seen_marker), ev.get("time"))
+            # Like the responses around it. Before the first marker, its step on the branch is decided by time.
+            ours = belongs(ev.get("branch"), context, branch, seen_marker)
+            spawns[ev["id"]] = (ev["type"], step if seen_marker else None, ours, ev.get("time"))
+            if not ours and unclaimed(ev.get("branch"), context, step):
+                pending_spawns.append(ev["id"])
         elif kind == "response":
-            if not seen_marker:
-                if ev["branch"] == branch and branch not in TRUNK:
-                    counted.append((ev, None))  # step decided by time, across sessions
-                else:
-                    pending.append(ev)
-            elif belongs(ev["branch"], context, branch, seen_marker):
-                counted.append((ev, step))
+            if belongs(ev["branch"], context, branch, seen_marker):
+                if seen_marker:
+                    claim()
+                counted.append((ev, step if seen_marker else None))  # None: decided by time, across sessions
+            elif unclaimed(ev["branch"], context, step):
+                pending.append(ev)
+            elif seen_marker and ev["branch"] not in TRUNK:
+                drop()  # it was the plan of another change
     return counted, spawns
+
+
+def unclaimed(ev_branch, context, step):
+    return ev_branch in TRUNK and context is None and step == "Plan"
 
 
 def belongs(ev_branch, context, branch, seen_marker):
