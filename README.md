@@ -199,6 +199,7 @@ The use-case module (MediatR skills and architecture tests) is gone: how use cas
 | `templates/.specify/memory/constitution.md` | Spec Kit's constitution, which only points to `AGENTS.md` and `docs/sdlc.md`, so each rule stays in one place |
 | `templates/scripts/change-layout.sh` | Finds a change in `specs/<number>-<name>/` with or without its number, for the spec check, UI scripts, failing-test hook, cost report and eval runner |
 | `templates/.claude/hooks/protect-failing-test.sh` | Once a bug fix is merged, its test can change again (without an archive step, it stayed locked) |
+| `templates/scripts/cost_report.py`, `templates/scripts/model-prices.json` | Planning asked for in plain words on `main` counts as Plan, whichever spec tool you use; prices for the current Claude models |
 
 Tested on a trial solution, not yet on a production codebase.
 
