@@ -17,7 +17,7 @@ Implements an approved plan (see "Specs and Workflows" in `docs/sdlc.md`). Only 
 
 1. Tell Spec Kit which change to build: write `{"feature_directory": "specs/<number>-<name>"}` to `.specify/feature.json`. The file isn't committed, so in a new session, checkout or branch it's missing or names another change.
 2. Read `AGENTS.md` and the per-project `AGENTS.md` files for the projects the change touches.
-3. Run the `speckit-implement` skill, with these differences:
+3. Invoke the `speckit-implement` skill (Claude Code: the Skill tool; Codex: `$speckit-implement`) and follow it, with these differences:
    - The owner approved the plan, so don't stop for unticked items in `checklists/requirements.md`. Other checklists are the owner's: unticked items there still stop the build.
    - Leave `.gitignore` and other ignore files alone unless a task names them.
    - Work through the tasks in order. For each task:
