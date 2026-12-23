@@ -151,5 +151,5 @@ When `.agentic-sdlc.json` exists:
    - files left in place because their module is no longer part of the kit: they're the repository's own now; keep them unless its standards cover the same ground, and then ask the owner;
    - files no longer part of the choices that the owner edited: ask whether to delete them.
 4. **Spec tool changed** (`--spec`): ask the owner to finish, or archive, the changes in progress first. Set up the new tool as in step 5.4. The old tool's change folders stay as the record; ask before deleting the rest of it (OpenSpec: `.claude/commands/opsx/` and the `openspec-*` skills; Spec Kit: `.specify/` and the `speckit-*` skills).
-   **Spec Kit kept, and step 5.4 names a newer version** than `speckit_version` in `.specify/init-options.json`: `uv tool install specify-cli==<version> --force`, then `specify integration upgrade <claude, codex>` for each agent.
+   **Spec Kit kept, and step 5.4 names a newer version** than `speckit_version` in `.specify/init-options.json`: `uv tool install specify-cli==<version> --force`, then `specify integration upgrade <claude, codex>` for each agent, without the `--force` it suggests: that overwrites files the owner edited.
 5. Fill any new placeholders, run step 6 again, and open the PR as in step 7, listing what the new kit version changes.
